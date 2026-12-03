@@ -265,7 +265,6 @@
     loadLogoSource(savedLogo || DEFAULT_LOGO_URL);
 
     function runWithPinCheck(fn) {
-      if (window.__miCanDownload && !window.__miCanDownload()) return;
       if (isCustomLogoActive || isPinUnlocked) {
         fn();
         return;
