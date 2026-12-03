@@ -478,7 +478,58 @@ function doPost(e) {
     });
   }
 
-  // ৪. কুপন চেক
+  // ৪. প্রোফাইল ও পাসওয়ার্ড আপডেট
+  if (action === "update_profile") {
+    const uname = String(body.username || "").trim().toLowerCase();
+    const token = String(body.session_token || "").trim();
+    const users = getRowsAsObjects(SHEET_USERS);
+    const found = users.find((u) => u.username.toLowerCase() === uname);
+    if (!found || !token || found.session_token !== token) {
+      return jsonOut({ ok: false, error: "দয়া করে পুনরায় লগইন করুন।" });
+    }
+
+    const newName = String(body.name || found.name).trim();
+    const newEmail = String(body.email || found.email).trim().toLowerCase();
+    const newPhone = String(body.phone || found.phone).trim();
+    if (!newName || !newEmail || !newEmail.includes("@") || !newPhone) {
+      return jsonOut({ ok: false, error: "সঠিক নাম, ইমেইল ও মোবাইল নম্বর দিন।" });
+    }
+
+    let finalPass = found.password;
+    const newPass = String(body.new_password || "").trim();
+    if (newPass) {
+      if (newPass.length < 4) {
+        return jsonOut({ ok: false, error: "নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।" });
+      }
+      if (String(body.current_password || "").trim() !== found.password) {
+        return jsonOut({ ok: false, error: "বর্তমান পাসওয়ার্ডটি সঠিক নয়।" });
+      }
+      finalPass = newPass;
+    }
+
+    const uSheet = ss.getSheetByName(SHEET_USERS);
+    uSheet.getRange(found._row, 2).setValue(finalPass);
+    uSheet.getRange(found._row, 3, 1, 3).setValues([[newName, newEmail, newPhone]]);
+    SpreadsheetApp.flush();
+
+    return jsonOut({
+      ok: true,
+      message: "প্রোফাইল সফলভাবে আপডেট হয়েছে!",
+      user: {
+        username: found.username,
+        name: newName,
+        email: newEmail,
+        phone: newPhone,
+        plan: found.plan,
+        status: found.status,
+        expires_at: found.expires_at,
+        session_token: found.session_token,
+        is_active_sub: isSubscriptionActive(found),
+      },
+    });
+  }
+
+  // ৫. কুপন চেক
   if (action === "check_coupon") {
     const pkgs = getRowsAsObjects(SHEET_PACKAGES);
     const pkg = pkgs.find((p) => p.id === String(body.package_id || "").trim());

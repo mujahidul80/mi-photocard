@@ -1,5 +1,4 @@
 (function () {
-  // এখানে আপনার Google Apps Script Web App URL বসান:
   const GAS_URL = "https://script.google.com/macros/s/AKfycbwrc2Bq8fsDtVjmEtk201BeWvBcHZUVJGOxWNlDhCQvCMtITqTumWQQzziWNLWoXG8/exec";
 
   const CACHE_KEY = "mi_saas_config_v3";
@@ -20,76 +19,153 @@
     else localStorage.removeItem(USER_KEY);
   }
 
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[m]));
+  }
+
   function injectStyles() {
     if (document.getElementById("mi-saas-styles")) return;
     const style = document.createElement("style");
     style.id = "mi-saas-styles";
     style.textContent = `
+      @keyframes miPop {
+        from { opacity: 0; transform: translateY(10px) scale(0.97); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
       #mi-notice-bar {
-        background: linear-gradient(90deg, #4f46e5, #6366f1);
+        background: linear-gradient(90deg, #4338ca, #4f46e5, #6366f1);
         color: #fff; font-size: 13px; font-weight: 600;
-        padding: 8px 16px; text-align: center; position: relative; z-index: 60;
+        padding: 9px 16px; text-align: center; position: relative; z-index: 60;
+        letter-spacing: 0.1px;
       }
       .mi-overlay {
         position: fixed; inset: 0; z-index: 9999;
-        background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(6px);
+        background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(8px);
         display: flex; align-items: center; justify-content: center; padding: 16px;
         font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
       }
       .mi-card {
-        width: 100%; max-width: 440px; background: #fff; color: #0f172a;
-        border-radius: 16px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+        width: 100%; max-width: 440px; background: #ffffff; color: #0f172a;
+        border-radius: 20px; padding: 26px;
+        border: 1px solid rgba(226, 232, 240, 0.9);
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
         max-height: 92vh; overflow-y: auto;
+        animation: miPop 0.22s ease-out;
       }
-      .mi-card.wide { max-width: 820px; }
+      .mi-card.wide { max-width: 860px; }
+      .mi-brand-top {
+        display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+      }
+      .mi-logo-badge {
+        width: 38px; height: 38px; border-radius: 11px;
+        background: linear-gradient(135deg, #4f46e5, #6366f1);
+        color: #fff; font-weight: 800; font-size: 16px;
+        display: inline-flex; align-items: center; justify-content: center;
+        box-shadow: 0 6px 14px rgba(79, 70, 229, 0.3);
+      }
       .mi-tabs {
         display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-        background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 16px;
+        background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 16px;
       }
       .mi-tab {
-        border: 0; background: transparent; padding: 8px; border-radius: 8px;
-        font-weight: 700; font-size: 14px; cursor: pointer; color: #475569; font-family: inherit;
+        border: 0; background: transparent; padding: 9px; border-radius: 9px;
+        font-weight: 700; font-size: 14px; cursor: pointer; color: #475569;
+        font-family: inherit; transition: 0.15s ease;
       }
-      .mi-tab.active { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+      .mi-tab.active {
+        background: #fff; color: #4f46e5;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+      }
+      .mi-label {
+        display: block; font-size: 12.5px; font-weight: 700; color: #334155;
+      }
       .mi-input {
-        width: 100%; box-sizing: border-box; padding: 10px 12px;
-        border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px;
-        margin-top: 4px; margin-bottom: 12px; font-family: inherit;
+        width: 100%; box-sizing: border-box; padding: 10px 13px;
+        border: 1.5px solid #e2e8f0; border-radius: 11px; font-size: 14px;
+        margin-top: 5px; margin-bottom: 12px; font-family: inherit;
+        background: #f8fafc; color: #0f172a; transition: 0.15s ease;
+      }
+      .mi-input:focus {
+        outline: none; border-color: #4f46e5; background: #fff;
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
       }
       .mi-btn {
-        border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600;
+        border: 0; border-radius: 11px; padding: 11px 18px; font-weight: 700;
         font-size: 14px; cursor: pointer; font-family: inherit;
-        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        transition: 0.15s ease;
       }
+      .mi-btn:hover:not(:disabled) { transform: translateY(-1px); }
       .mi-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-      .mi-btn-primary { background: #4f46e5; color: #fff; }
-      .mi-btn-bkash { background: #e2136e; color: #fff; }
-      .mi-btn-secondary { background: #f1f5f9; color: #0f172a; }
-      .mi-err { color: #dc2626; font-size: 13px; margin-bottom: 10px; font-weight: 600; }
-      .mi-ok { color: #059669; font-size: 13px; margin-bottom: 10px; font-weight: 600; }
+      .mi-btn-primary {
+        background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
+      }
+      .mi-btn-bkash {
+        background: linear-gradient(135deg, #e2136e, #c8105e); color: #fff;
+        box-shadow: 0 6px 16px rgba(226, 19, 110, 0.25);
+      }
+      .mi-btn-secondary {
+        background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0;
+      }
+      .mi-err {
+        background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+        padding: 9px 12px; border-radius: 10px; font-size: 13px;
+        margin-bottom: 12px; font-weight: 600;
+      }
+      .mi-ok {
+        background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;
+        padding: 9px 12px; border-radius: 10px; font-size: 13px;
+        margin-bottom: 12px; font-weight: 600;
+      }
       .mi-pkg-grid {
-        display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 14px; margin: 14px 0;
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px; margin: 16px 0;
       }
       .mi-pkg {
-        border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px;
-        display: flex; flex-direction: column; justify-content: space-between; background: #f8fafc;
+        border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 18px;
+        display: flex; flex-direction: column; justify-content: space-between;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        transition: 0.18s ease;
       }
+      .mi-pkg:hover { border-color: #6366f1; box-shadow: 0 10px 24px rgba(79, 70, 229, 0.08); }
       .mi-pkg-badge {
         display: inline-block; background: #eef2ff; color: #4f46e5;
-        font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px;
+        font-size: 11px; font-weight: 800; padding: 3px 10px;
+        border-radius: 999px; margin-bottom: 8px;
+      }
+      .mi-feat-list { list-style: none; padding: 0; margin: 10px 0 16px; font-size: 13px; color: #334155; }
+      .mi-feat-list li { padding: 3px 0; display: flex; align-items: center; gap: 6px; }
+      .mi-feat-list li::before { content: "✓"; color: #10b981; font-weight: 800; }
+      .mi-profile-banner {
+        background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff;
+        border-radius: 14px; padding: 16px; margin-bottom: 16px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
       }
       .mi-float-bar {
-        position: fixed; bottom: 14px; right: 14px; z-index: 9000;
-        display: flex; gap: 6px; align-items: center; background: rgba(15, 23, 42, 0.92);
-        color: #fff; padding: 6px 10px; border-radius: 999px; font-size: 12px;
-        box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+        position: fixed; bottom: 16px; right: 16px; z-index: 9000;
+        display: flex; gap: 6px; align-items: center;
+        background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
+        color: #fff; padding: 6px 8px 6px 10px; border-radius: 999px;
+        font-size: 12.5px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .mi-avatar {
+        width: 24px; height: 24px; border-radius: 999px;
+        background: linear-gradient(135deg, #4f46e5, #818cf8);
+        color: #fff; font-weight: 800; font-size: 12px;
+        display: inline-flex; align-items: center; justify-content: center;
       }
       .mi-float-bar button {
         background: #4f46e5; color: #fff; border: 0; border-radius: 999px;
-        padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+        padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+        font-family: inherit; transition: 0.15s ease;
       }
+      .mi-float-bar button:hover { opacity: 0.9; }
       .mi-float-bar button.sec { background: #334155; }
+      .mi-float-bar button.danger { background: #dc2626; }
     `;
     document.head.appendChild(style);
   }
@@ -133,7 +209,7 @@
       ov.className = "mi-overlay";
       ov.innerHTML = `
         <div class="mi-card" style="text-align:center">
-          <div style="font-size:36px;margin-bottom:8px;">🛠️</div>
+          <div style="font-size:40px;margin-bottom:8px;">🛠️</div>
           <h2 style="margin:0 0 8px;">সাইট আপডেটের কাজ চলছে</h2>
           <p style="color:#64748b;font-size:14px;margin:0;">কিছুক্ষণের মধ্যেই আবার চালু হবে।</p>
         </div>`;
@@ -154,11 +230,20 @@
 
   function showAuthModal() {
     if (document.getElementById("mi-auth-overlay")) return;
+    const siteName = (liveConfig.settings && liveConfig.settings.site_name) || "Mi ফটোকার্ড";
     const ov = document.createElement("div");
     ov.id = "mi-auth-overlay";
     ov.className = "mi-overlay";
     ov.innerHTML = `
       <div class="mi-card">
+        <div class="mi-brand-top">
+          <span class="mi-logo-badge">Mi</span>
+          <div>
+            <div style="font-weight:800;font-size:17px;">${esc(siteName)}</div>
+            <div style="font-size:12px;color:#64748b;">প্রফেশনাল নিউজ ফটোকার্ড প্ল্যাটফর্ম</div>
+          </div>
+        </div>
+
         <div class="mi-tabs">
           <button class="mi-tab active" id="tab-login">লগইন</button>
           <button class="mi-tab" id="tab-reg">নতুন রেজিস্ট্রেশন</button>
@@ -166,23 +251,23 @@
         <div class="mi-err" id="mi-auth-err" style="display:none;"></div>
 
         <div id="pane-login">
-          <label style="font-size:13px;font-weight:600;">ইউজারনেম</label>
+          <label class="mi-label">ইউজারনেম</label>
           <input class="mi-input" id="l-user" placeholder="আপনার ইউজারনেম" />
-          <label style="font-size:13px;font-weight:600;">পাসওয়ার্ড</label>
+          <label class="mi-label">পাসওয়ার্ড</label>
           <input class="mi-input" id="l-pass" type="password" placeholder="••••••" />
           <button class="mi-btn mi-btn-primary" id="btn-login" style="width:100%;">লগইন করুন</button>
         </div>
 
         <div id="pane-reg" style="display:none;">
-          <label style="font-size:13px;font-weight:600;">আপনার নাম *</label>
+          <label class="mi-label">আপনার নাম *</label>
           <input class="mi-input" id="r-name" placeholder="যেমন: রাকিব হাসান" />
-          <label style="font-size:13px;font-weight:600;">ইমেইল / Gmail *</label>
+          <label class="mi-label">ইমেইল / Gmail *</label>
           <input class="mi-input" id="r-email" type="email" placeholder="example@gmail.com" />
-          <label style="font-size:13px;font-weight:600;">মোবাইল নম্বর *</label>
+          <label class="mi-label">মোবাইল নম্বর *</label>
           <input class="mi-input" id="r-phone" placeholder="01XXXXXXXXX" />
-          <label style="font-size:13px;font-weight:600;">ইউজারনেম (ইংরেজিতে) *</label>
+          <label class="mi-label">ইউজারনেম (ইংরেজিতে) *</label>
           <input class="mi-input" id="r-user" placeholder="rakib123" />
-          <label style="font-size:13px;font-weight:600;">পাসওয়ার্ড *</label>
+          <label class="mi-label">পাসওয়ার্ড *</label>
           <input class="mi-input" id="r-pass" type="password" placeholder="কমপক্ষে ৪ অক্ষর" />
           <button class="mi-btn mi-btn-primary" id="btn-reg" style="width:100%;">অ্যাকাউন্ট তৈরি করুন</button>
         </div>
@@ -249,6 +334,95 @@
     };
   }
 
+  function showProfileModal() {
+    const old = document.getElementById("mi-profile-overlay");
+    if (old) old.remove();
+    const user = getStoredUser();
+    if (!user) return;
+
+    const ov = document.createElement("div");
+    ov.id = "mi-profile-overlay";
+    ov.className = "mi-overlay";
+    ov.innerHTML = `
+      <div class="mi-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h2 style="margin:0;font-size:20px;">আমার প্রোফাইল</h2>
+          <button class="mi-btn mi-btn-secondary" id="pf-close" style="padding:6px 12px;font-size:13px;">বন্ধ করুন</button>
+        </div>
+
+        <div class="mi-profile-banner">
+          <div>
+            <div style="font-size:12px;opacity:0.85;">ইউজারনেম: @${esc(user.username)}</div>
+            <div style="font-size:18px;font-weight:800;margin-top:2px;">${esc(user.name || user.username)}</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="background:rgba(255,255,255,0.2);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">
+              প্ল্যান: ${esc(user.plan || "free")}
+            </span>
+            <div style="font-size:11.5px;margin-top:5px;opacity:0.9;">
+              ${user.expires_at ? `মেয়াদ: ${esc(user.expires_at)}` : "অ্যাক্টিভ প্ল্যান নেই"}
+            </div>
+          </div>
+        </div>
+
+        <div class="mi-err" id="pf-err" style="display:none;"></div>
+        <div class="mi-ok" id="pf-ok" style="display:none;"></div>
+
+        <label class="mi-label">আপনার নাম</label>
+        <input class="mi-input" id="pf-name" value="${esc(user.name || "")}" />
+
+        <label class="mi-label">ইমেইল / Gmail</label>
+        <input class="mi-input" id="pf-email" type="email" value="${esc(user.email || "")}" />
+
+        <label class="mi-label">মোবাইল নম্বর</label>
+        <input class="mi-input" id="pf-phone" value="${esc(user.phone || "")}" />
+
+        <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:4px;">
+          <div style="font-size:12.5px;font-weight:700;color:#64748b;margin-bottom:8px;">পাসওয়ার্ড পরিবর্তন (ঐচ্ছিক)</div>
+          <label class="mi-label">বর্তমান পাসওয়ার্ড</label>
+          <input class="mi-input" id="pf-cur-pass" type="password" placeholder="না বদলালে খালি রাখুন" />
+          <label class="mi-label">নতুন পাসওয়ার্ড</label>
+          <input class="mi-input" id="pf-new-pass" type="password" placeholder="কমপক্ষে ৪ অক্ষর" />
+        </div>
+
+        <button class="mi-btn mi-btn-primary" id="pf-save" style="width:100%;">প্রোফাইল সেভ করুন</button>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    ov.querySelector("#pf-close").onclick = () => ov.remove();
+    ov.querySelector("#pf-save").onclick = async () => {
+      const btn = ov.querySelector("#pf-save");
+      const errEl = ov.querySelector("#pf-err");
+      const okEl = ov.querySelector("#pf-ok");
+      errEl.style.display = "none"; okEl.style.display = "none";
+      btn.disabled = true; btn.textContent = "সেভ হচ্ছে...";
+      try {
+        const res = await postGas({
+          action: "update_profile",
+          username: user.username,
+          session_token: user.session_token,
+          name: ov.querySelector("#pf-name").value,
+          email: ov.querySelector("#pf-email").value,
+          phone: ov.querySelector("#pf-phone").value,
+          current_password: ov.querySelector("#pf-cur-pass").value,
+          new_password: ov.querySelector("#pf-new-pass").value,
+        });
+        if (!res.ok) throw new Error(res.error || "আপডেট ব্যর্থ হয়েছে");
+        setStoredUser(res.user);
+        renderFloatBar();
+        okEl.textContent = res.message || "প্রোফাইল আপডেট হয়েছে!";
+        okEl.style.display = "block";
+        ov.querySelector("#pf-cur-pass").value = "";
+        ov.querySelector("#pf-new-pass").value = "";
+      } catch (e) {
+        errEl.textContent = e.message; errEl.style.display = "block";
+      } finally {
+        btn.disabled = false; btn.textContent = "প্রোফাইল সেভ করুন";
+      }
+    };
+  }
+
   function showPackageModal(isLocked) {
     const old = document.getElementById("mi-pkg-overlay");
     if (old) old.remove();
@@ -269,6 +443,7 @@
             </p>
           </div>
           <div style="display:flex;gap:8px;">
+            <button class="mi-btn mi-btn-secondary" id="mi-pkg-profile">প্রোফাইল</button>
             ${isLocked ? `<button class="mi-btn mi-btn-secondary" id="mi-pkg-logout">লগআউট</button>` : `<button class="mi-btn mi-btn-secondary" id="mi-pkg-close">বন্ধ করুন</button>`}
           </div>
         </div>
@@ -277,14 +452,14 @@
           ${pkgs.map((p) => `
             <div class="mi-pkg">
               <div>
-                ${p.badge ? `<span class="mi-pkg-badge">${p.badge}</span>` : ""}
-                <h3 style="margin:4px 0;">${p.name}</h3>
-                <div style="font-size:24px;font-weight:800;color:#4f46e5;margin:6px 0;">৳${p.price} <span style="font-size:13px;color:#64748b;font-weight:500;">/ ${p.duration_days} দিন</span></div>
-                <ul style="margin:8px 0 14px;padding-left:18px;font-size:13px;color:#334155;">
-                  ${String(p.features || "").split("|").filter(Boolean).map((f) => `<li>${f}</li>`).join("")}
+                ${p.badge ? `<span class="mi-pkg-badge">${esc(p.badge)}</span>` : ""}
+                <h3 style="margin:4px 0;font-size:18px;">${esc(p.name)}</h3>
+                <div style="font-size:26px;font-weight:800;color:#4f46e5;margin:6px 0;">৳${esc(p.price)} <span style="font-size:13px;color:#64748b;font-weight:500;">/ ${esc(p.duration_days)} দিন</span></div>
+                <ul class="mi-feat-list">
+                  ${String(p.features || "").split("|").filter(Boolean).map((f) => `<li>${esc(f)}</li>`).join("")}
                 </ul>
               </div>
-              <button class="mi-btn mi-btn-bkash mi-buy-btn" data-id="${p.id}">bKash দিয়ে কিনুন</button>
+              <button class="mi-btn mi-btn-bkash mi-buy-btn" data-id="${esc(p.id)}">bKash দিয়ে কিনুন</button>
             </div>
           `).join("")}
         </div>
@@ -303,6 +478,7 @@
     `;
     document.body.appendChild(ov);
 
+    ov.querySelector("#mi-pkg-profile").onclick = showProfileModal;
     const closeBtn = ov.querySelector("#mi-pkg-close");
     if (closeBtn) closeBtn.onclick = () => ov.remove();
 
@@ -374,12 +550,16 @@
     bar.id = "mi-float-bar";
     bar.className = "mi-float-bar";
     if (user) {
+      const initial = esc((user.name || user.username || "U").charAt(0).toUpperCase());
       bar.innerHTML = `
-        <span>👤 ${user.name || user.username} (${user.plan || "free"})</span>
+        <span class="mi-avatar">${initial}</span>
+        <span style="font-weight:600;padding-right:4px;">${esc(user.name || user.username)}</span>
+        <button class="sec" id="mi-open-profile">প্রোফাইল</button>
         <button id="mi-open-pkg">প্যাকেজ</button>
-        <button class="sec" id="mi-logout-btn">লগআউট</button>
+        <button class="danger" id="mi-logout-btn">লগআউট</button>
       `;
       document.body.appendChild(bar);
+      bar.querySelector("#mi-open-profile").onclick = showProfileModal;
       bar.querySelector("#mi-open-pkg").onclick = () => showPackageModal(false);
       bar.querySelector("#mi-logout-btn").onclick = () => { setStoredUser(null); location.reload(); };
     } else {
