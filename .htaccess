@@ -1,0 +1,9 @@
+RewriteEngine On
+
+# Route /api/extract and /api/proxy-image to PHP handlers
+RewriteRule ^api/extract/?$ api/extract.php [L,QSA]
+RewriteRule ^api/proxy-image/?$ api/proxy-image.php [L,QSA]
+
+# SPA fallback for non-existing files
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.html [L]

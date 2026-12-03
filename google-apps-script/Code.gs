@@ -1,0 +1,511 @@
+/**
+ * Mi ফটোকার্ড — SaaS Platform (bKash Tokenized Checkout + Session Verify + Auto Email)
+ *
+ * সেটআপ নির্দেশনা:
+ * ১. Google Sheet খুলুন → Extensions → Apps Script → এই কোডটি পেস্ট করে Save করুন।
+ * ২. ফাংশন লিস্ট থেকে "setupSheets" সিলেক্ট করে Run দিন (প্রথমবার Google Permission Allow করুন)।
+ * ৩. Google Sheet-এর "Settings" ট্যাবে গিয়ে bkash_username, bkash_password, bkash_app_key, bkash_app_secret বসিয়ে দিন।
+ * ৪. Deploy → New deployment → Type: Web app (Execute as: Me, Who has access: Anyone)।
+ * ৫. পাওয়া Web App URL টি assets/gs-control.js-এর GAS_URL-এ বসান।
+ */
+
+const SHEET_SETTINGS = "Settings";
+const SHEET_PACKAGES = "Packages";
+const SHEET_USERS = "Users";
+const SHEET_ORDERS = "Orders";
+const SHEET_COUPONS = "Coupons";
+
+function getBkashConfig() {
+  const s = getSettingsMap();
+  const props = PropertiesService.getScriptProperties();
+  return {
+    baseUrl: s.bkash_base_url || props.getProperty("BKASH_BASE_URL") || "https://tokenized.pay.bka.sh/v1.2.0-beta",
+    username: s.bkash_username || props.getProperty("BKASH_USERNAME") || "",
+    password: s.bkash_password || props.getProperty("BKASH_PASSWORD") || "",
+    appKey: s.bkash_app_key || props.getProperty("BKASH_APP_KEY") || "",
+    appSecret: s.bkash_app_secret || props.getProperty("BKASH_APP_SECRET") || "",
+  };
+}
+
+function setupSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  const ensure = (name, headers, rows) => {
+    let sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(headers);
+      (rows || []).forEach((r) => sh.appendRow(r));
+    }
+    return sh;
+  };
+
+  ensure(SHEET_SETTINGS, ["key", "value"], [
+    ["site_name", "Mi ফটোকার্ড"],
+    ["site_url", "http://localhost/Clone/"],
+    ["whatsapp", "8801571432927"],
+    ["notice_text", "স্বাগতম Mi ফটোকার্ডে! আপনার পছন্দের প্যাকেজ নিয়ে আনলিমিটেড ফটোকার্ড তৈরি করুন।"],
+    ["notice_show", "TRUE"],
+    ["maintenance", "FALSE"],
+    ["require_login", "TRUE"],
+    ["free_trial_days", "0"],
+    ["bkash_base_url", "https://tokenized.pay.bka.sh/v1.2.0-beta"],
+    ["bkash_username", ""],
+    ["bkash_password", ""],
+    ["bkash_app_key", ""],
+    ["bkash_app_secret", ""],
+  ]);
+
+  ensure(SHEET_PACKAGES, ["id", "name", "price", "duration_days", "badge", "features", "active"], [
+    ["monthly", "মাসিক প্রো", "199", "30", "জনপ্রিয়", "সব প্রিমিয়াম টেমপ্লেট|ওয়াটারমার্ক মুক্ত|হাই-রেজোলিউশন ডাউনলোড", "TRUE"],
+    ["quarterly", "৩ মাস প্যাক", "499", "90", "সাশ্রয়ী", "সব প্রিমিয়াম টেমপ্লেট|ওয়াটারমার্ক মুক্ত|প্রায়োরিটি সাপোর্ট", "TRUE"],
+    ["yearly", "বাৎসরিক প্রো", "1499", "365", "সেরা অফার", "সব প্রিমিয়াম টেমপ্লেট|কাস্টম ব্র্যান্ডিং সাপোর্ট|১ বছর আনলিমিটেড", "TRUE"],
+  ]);
+
+  ensure(SHEET_USERS, ["username", "password", "name", "email", "phone", "plan", "status", "expires_at", "session_token", "created_at"], [
+    ["demo", "123456", "ডেমো ইউজার", "", "01571432927", "yearly", "active", "2027-12-31", "", "2026-01-01"],
+  ]);
+
+  ensure(SHEET_ORDERS, ["created_at", "invoice_number", "username", "name", "email", "phone", "package_id", "package_name", "amount", "status", "trx_id"], []);
+
+  ensure(SHEET_COUPONS, ["code", "discount_type", "discount_value", "active", "expires_at"], [
+    ["SAVE20", "percent", 20, "yes", ""],
+    ["FLAT50", "flat", 50, "yes", ""],
+  ]);
+}
+
+function todayStr(addDays) {
+  const d = new Date();
+  if (addDays) d.setDate(d.getDate() + Number(addDays));
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+}
+
+function formatDateCell(val) {
+  if (!val) return "";
+  if (Object.prototype.toString.call(val) === "[object Date]") {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  return String(val).trim();
+}
+
+function getSettingsMap() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SETTINGS);
+  const rows = sheet ? sheet.getDataRange().getValues() : [];
+  const map = {};
+  for (let i = 1; i < rows.length; i++) {
+    const k = String(rows[i][0] || "").trim();
+    if (k) map[k] = String(rows[i][1] ?? "").trim();
+  }
+  return map;
+}
+
+function getRowsAsObjects(sheetName) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => String(h).trim());
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const obj = { _row: i + 1 };
+    let hasVal = false;
+    headers.forEach((h, idx) => {
+      const val = rows[i][idx];
+      if (val !== "" && val !== null && val !== undefined) hasVal = true;
+      obj[h] = val instanceof Date ? formatDateCell(val) : String(val ?? "");
+    });
+    if (hasVal) out.push(obj);
+  }
+  return out;
+}
+
+function isSubscriptionActive(user) {
+  if (!user) return false;
+  if (String(user.status).toLowerCase() !== "active") return false;
+  if (!user.plan || String(user.plan).toLowerCase() === "free") return false;
+  if (!user.expires_at) return false;
+  return user.expires_at >= todayStr(0);
+}
+
+function jsonOut(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sendSafeEmail(to, subject, body) {
+  if (!to || !String(to).includes("@")) return;
+  try {
+    MailApp.sendEmail({ to: String(to).trim(), subject: subject, body: body });
+  } catch (err) {
+    Logger.log("Email error: " + err.message);
+  }
+}
+
+function checkCoupon(code, baseAmount) {
+  const base = parseFloat(baseAmount || "0");
+  if (!code) return { valid: false, final_amount: base, message: "কুপন কোড লিখুন।" };
+
+  const target = String(code).trim().toUpperCase();
+  const today = todayStr(0);
+  const coupons = getRowsAsObjects(SHEET_COUPONS);
+
+  for (const c of coupons) {
+    if (c.code.trim().toUpperCase() !== target) continue;
+    const active = c.active.trim().toLowerCase();
+    if (active !== "yes" && active !== "true" && active !== "active") {
+      return { valid: false, final_amount: base, message: "এই কুপন কোডটি বর্তমানে বন্ধ আছে।" };
+    }
+    if (c.expires_at && today > c.expires_at) {
+      return { valid: false, final_amount: base, message: "কুপন কোডটির মেয়াদ শেষ হয়ে গেছে।" };
+    }
+    const dtype = c.discount_type.trim().toLowerCase();
+    const dval = Math.max(0, parseFloat(c.discount_value || "0"));
+    let finalAmt = base;
+    if (dtype === "flat") {
+      finalAmt = Math.max(1, base - dval);
+    } else {
+      finalAmt = Math.max(1, Math.round(base * (1 - Math.min(95, dval) / 100)));
+    }
+    return { valid: true, final_amount: finalAmt, message: `কুপন ${target} অ্যাপ্লাই হয়েছে! নতুন মূল্য: ৳${finalAmt}` };
+  }
+  return { valid: false, final_amount: base, message: "ভুল কুপন কোড।" };
+}
+
+// ==================== bKash Tokenized Checkout ====================
+
+function getBkashToken() {
+  const cfg = getBkashConfig();
+  if (!cfg.username || !cfg.password || !cfg.appKey || !cfg.appSecret) {
+    return { error: true, message: "bKash Script Properties সেট করা নেই।" };
+  }
+  const url = `${cfg.baseUrl}/tokenized/checkout/token/grant`;
+  const resp = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    headers: { username: cfg.username, password: cfg.password },
+    payload: JSON.stringify({ app_key: cfg.appKey, app_secret: cfg.appSecret }),
+    muteHttpExceptions: true,
+  });
+  const data = JSON.parse(resp.getContentText());
+  return data.id_token || { error: true, detail: data };
+}
+
+function createBkashPayment(user, pkg, couponCode) {
+  const cfg = getBkashConfig();
+  const token = getBkashToken();
+  if (!token || typeof token === "object") {
+    return { error: "bKash Token ব্যর্থ হয়েছে", detail: token };
+  }
+
+  let finalAmount = parseFloat(pkg.price);
+  if (couponCode) {
+    const cRes = checkCoupon(couponCode, finalAmount);
+    if (cRes.valid) finalAmount = cRes.final_amount;
+  }
+
+  const invoiceNumber = "MI-" + new Date().getTime();
+  const payload = {
+    mode: "0011",
+    payerReference: user.phone || user.username,
+    callbackURL: ScriptApp.getService().getUrl(),
+    amount: finalAmount.toFixed(2).toString(),
+    currency: "BDT",
+    intent: "sale",
+    merchantInvoiceNumber: invoiceNumber,
+  };
+
+  const resp = UrlFetchApp.fetch(`${cfg.baseUrl}/tokenized/checkout/create`, {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: token, "X-APP-Key": cfg.appKey },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+  const data = JSON.parse(resp.getContentText());
+
+  if (data.bkashURL) {
+    const oSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
+    oSheet.appendRow([
+      new Date(),
+      invoiceNumber,
+      user.username,
+      user.name,
+      user.email,
+      user.phone,
+      pkg.id,
+      pkg.name,
+      finalAmount,
+      "PENDING",
+      "",
+    ]);
+    SpreadsheetApp.flush();
+  }
+  return data;
+}
+
+function executeBkashPayment(paymentID) {
+  const cfg = getBkashConfig();
+  const token = getBkashToken();
+  if (!token || typeof token === "object") return { error: "Token failed" };
+
+  const resp = UrlFetchApp.fetch(`${cfg.baseUrl}/tokenized/checkout/execute`, {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: token, "X-APP-Key": cfg.appKey },
+    payload: JSON.stringify({ paymentID: paymentID }),
+    muteHttpExceptions: true,
+  });
+  const result = JSON.parse(resp.getContentText());
+
+  if (result.transactionStatus === "Completed") {
+    activateUserFromInvoice(result.merchantInvoiceNumber, result.trxID, result.amount);
+  }
+  return result;
+}
+
+function activateUserFromInvoice(invoiceNumber, trxID, paidAmount) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const oSheet = ss.getSheetByName(SHEET_ORDERS);
+  const oRows = oSheet.getDataRange().getValues();
+  let orderRow = -1;
+  for (let i = oRows.length - 1; i >= 1; i--) {
+    if (String(oRows[i][1]).trim() === String(invoiceNumber).trim()) {
+      orderRow = i;
+      break;
+    }
+  }
+  if (orderRow < 1) return;
+
+  const alreadyStatus = String(oRows[orderRow][9] || "").trim().toUpperCase();
+  if (alreadyStatus === "COMPLETED") return;
+
+  const username = String(oRows[orderRow][2] || "").trim().toLowerCase();
+  const name = String(oRows[orderRow][3] || "").trim();
+  const email = String(oRows[orderRow][4] || "").trim();
+  const pkgId = String(oRows[orderRow][6] || "").trim();
+  const pkgName = String(oRows[orderRow][7] || "").trim();
+
+  const pkgs = getRowsAsObjects(SHEET_PACKAGES);
+  const pkg = pkgs.find((p) => p.id === pkgId);
+  const days = pkg ? Number(pkg.duration_days || 30) : 30;
+  const newExpire = todayStr(days);
+
+  oSheet.getRange(orderRow + 1, 10, 1, 2).setValues([["COMPLETED", trxID]]);
+
+  const uSheet = ss.getSheetByName(SHEET_USERS);
+  const uRows = uSheet.getDataRange().getValues();
+  for (let i = 1; i < uRows.length; i++) {
+    if (String(uRows[i][0]).trim().toLowerCase() === username) {
+      uSheet.getRange(i + 1, 6, 1, 3).setValues([[pkgId, "active", newExpire]]);
+      break;
+    }
+  }
+  SpreadsheetApp.flush();
+
+  const settings = getSettingsMap();
+  const siteName = settings.site_name || "Mi ফটোকার্ড";
+  sendSafeEmail(
+    email,
+    `${siteName} — আপনার প্যাকেজ অ্যাক্টিভ হয়েছে!`,
+    `আসসালামু আলাইকুম ${name || username},\n\n` +
+      `${siteName}-এ আপনার bKash পেমেন্ট সফল হয়েছে এবং প্যাকেজ অ্যাক্টিভ করা হয়েছে।\n\n` +
+      `প্যাকেজ: ${pkgName}\n` +
+      `পরিমাণ: ৳${paidAmount}\n` +
+      `Invoice: ${invoiceNumber}\n` +
+      `TrxID: ${trxID}\n` +
+      `মেয়াদ শেষ: ${newExpire}\n\n` +
+      `ধন্যবাদ!`
+  );
+}
+
+// ==================== HTTP Handlers (doGet & doPost) ====================
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.status && e.parameter.paymentID) {
+    const settings = getSettingsMap();
+    const siteUrl = settings.site_url || "/";
+    if (e.parameter.status === "success") {
+      const result = executeBkashPayment(e.parameter.paymentID);
+      if (result.transactionStatus === "Completed") {
+        const backUrl = siteUrl + (siteUrl.includes("?") ? "&" : "?") + "payment=success";
+        return HtmlService.createHtmlOutput(`
+          <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>পেমেন্ট সফল হয়েছে</title>
+          <style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center}
+          .box{background:#1e293b;border:2px solid #10b981;border-radius:20px;padding:32px;max-width:420px;width:100%}
+          .btn{display:inline-block;margin-top:18px;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:700}</style></head>
+          <body><div class="box">
+            <div style="font-size:48px;">✅</div>
+            <h2>পেমেন্ট সফল হয়েছে!</h2>
+            <p style="color:#cbd5e1;">TrxID: <b>${result.trxID}</b> • ৳${result.amount}</p>
+            <p style="color:#94a3b8;font-size:14px;">আপনার প্যাকেজ অ্যাক্টিভ হয়েছে এবং কনফার্মেশন ইমেইল পাঠানো হয়েছে।</p>
+            <a class="btn" href="${backUrl}">সাইটে ফিরে যান</a>
+          </div>
+          <script>setTimeout(function(){ window.top.location.href = "${backUrl}"; }, 2500);</script>
+          </body></html>
+        `);
+      }
+    }
+    const failUrl = siteUrl + (siteUrl.includes("?") ? "&" : "?") + "payment=failed";
+    return HtmlService.createHtmlOutput(`
+      <div style="font-family:system-ui,sans-serif;text-align:center;margin-top:80px;">
+        <h2>পেমেন্ট সম্পন্ন হয়নি (${e.parameter.status})</h2>
+        <a href="${failUrl}">সাইটে ফিরে যান</a>
+      </div>
+    `);
+  }
+
+  const action = (e && e.parameter && e.parameter.action) || "config";
+  if (action === "config") {
+    const settings = getSettingsMap();
+    const publicSettings = {
+      site_name: settings.site_name || "Mi ফটোকার্ড",
+      whatsapp: settings.whatsapp || "8801571432927",
+      notice_text: settings.notice_text || "",
+      notice_show: settings.notice_show || "FALSE",
+      maintenance: settings.maintenance || "FALSE",
+      require_login: settings.require_login || "FALSE",
+      free_trial_days: settings.free_trial_days || "0",
+    };
+    const packages = getRowsAsObjects(SHEET_PACKAGES).filter((p) => String(p.active).toUpperCase() === "TRUE");
+    return jsonOut({ ok: true, settings: publicSettings, packages: packages });
+  }
+
+  return jsonOut({ ok: false, error: "Unknown action" });
+}
+
+function doPost(e) {
+  let body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+  } catch (err) {
+    return jsonOut({ ok: false, error: "Invalid JSON" });
+  }
+
+  const action = body.action || "";
+  const settings = getSettingsMap();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // ১. রেজিস্ট্রেশন + ওয়েলকাম ইমেইল
+  if (action === "register") {
+    const name = String(body.name || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const phone = String(body.phone || "").trim();
+    const username = String(body.username || "").trim().toLowerCase();
+    const password = String(body.password || "").trim();
+
+    if (!name || !email || !email.includes("@") || !phone || !username || !password) {
+      return jsonOut({ ok: false, error: "নাম, সঠিক ইমেইল, মোবাইল, ইউজারনেম ও পাসওয়ার্ড দিন।" });
+    }
+    if (password.length < 4) {
+      return jsonOut({ ok: false, error: "পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।" });
+    }
+
+    const users = getRowsAsObjects(SHEET_USERS);
+    if (users.some((u) => u.username.toLowerCase() === username)) {
+      return jsonOut({ ok: false, error: "এই ইউজারনেমটি আগে থেকেই আছে।" });
+    }
+
+    const trialDays = Number(settings.free_trial_days || 0);
+    const plan = trialDays > 0 ? "trial" : "free";
+    const expiresAt = trialDays > 0 ? todayStr(trialDays) : "";
+    const token = Utilities.getUuid();
+
+    ss.getSheetByName(SHEET_USERS).appendRow([
+      username, password, name, email, phone, plan, "active", expiresAt, token, todayStr(0),
+    ]);
+    SpreadsheetApp.flush();
+
+    const siteName = settings.site_name || "Mi ফটোকার্ড";
+    sendSafeEmail(
+      email,
+      `${siteName} — আপনার অ্যাকাউন্ট তৈরি হয়েছে!`,
+      `আসসালামু আলাইকুম ${name},\n\n` +
+        `${siteName}-এ রেজিস্ট্রেশন করার জন্য ধন্যবাদ!\n\n` +
+        `ইউজারনেম: ${username}\n` +
+        (trialDays > 0 ? `ফ্রি ট্রায়াল মেয়াদ: ${expiresAt} পর্যন্ত\n` : `অ্যাকাউন্ট স্ট্যাটাস: তৈরি হয়েছে (প্যাকেজ কিনে অ্যাক্টিভ করুন)\n`) +
+        `\nধন্যবাদ!`
+    );
+
+    return jsonOut({
+      ok: true,
+      user: {
+        username, name, email, phone, plan, status: "active", expires_at: expiresAt,
+        session_token: token, is_active_sub: trialDays > 0,
+      },
+    });
+  }
+
+  // ২. লগইন + সেশন টোকেন ইস্যু
+  if (action === "login") {
+    const uname = String(body.username || "").trim().toLowerCase();
+    const pass = String(body.password || "").trim();
+    const users = getRowsAsObjects(SHEET_USERS);
+    const found = users.find((u) => u.username.toLowerCase() === uname && u.password === pass);
+    if (!found) return jsonOut({ ok: false, error: "ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে।" });
+    if (String(found.status).toLowerCase() === "blocked") {
+      return jsonOut({ ok: false, error: "আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে।" });
+    }
+
+    const token = Utilities.getUuid();
+    ss.getSheetByName(SHEET_USERS).getRange(found._row, 9).setValue(token);
+    SpreadsheetApp.flush();
+
+    return jsonOut({
+      ok: true,
+      user: {
+        username: found.username, name: found.name, email: found.email, phone: found.phone,
+        plan: found.plan, status: found.status, expires_at: found.expires_at,
+        session_token: token, is_active_sub: isSubscriptionActive(found),
+      },
+    });
+  }
+
+  // ৩. সেশন ভেরিফিকেশন
+  if (action === "verify_session") {
+    const uname = String(body.username || "").trim().toLowerCase();
+    const token = String(body.session_token || "").trim();
+    const users = getRowsAsObjects(SHEET_USERS);
+    const found = users.find((u) => u.username.toLowerCase() === uname);
+    if (!found || !token || found.session_token !== token) {
+      return jsonOut({ ok: false, error: "Invalid session" });
+    }
+    return jsonOut({
+      ok: true,
+      user: {
+        username: found.username, name: found.name, email: found.email, phone: found.phone,
+        plan: found.plan, status: found.status, expires_at: found.expires_at,
+        session_token: found.session_token, is_active_sub: isSubscriptionActive(found),
+      },
+    });
+  }
+
+  // ৪. কুপন চেক
+  if (action === "check_coupon") {
+    const pkgs = getRowsAsObjects(SHEET_PACKAGES);
+    const pkg = pkgs.find((p) => p.id === String(body.package_id || "").trim());
+    if (!pkg) return jsonOut({ valid: false, message: "প্যাকেজ পাওয়া যায়নি।" });
+    return jsonOut(checkCoupon(body.coupon_code, pkg.price));
+  }
+
+  // ৫. bKash পেমেন্ট তৈরি (ভেরিফায়েড ইউজারের জন্য)
+  if (action === "create_bkash_payment") {
+    const uname = String(body.username || "").trim().toLowerCase();
+    const token = String(body.session_token || "").trim();
+    const pkgId = String(body.package_id || "").trim();
+    const users = getRowsAsObjects(SHEET_USERS);
+    const user = users.find((u) => u.username.toLowerCase() === uname);
+    if (!user || !token || user.session_token !== token) {
+      return jsonOut({ ok: false, error: "দয়া করে পুনরায় লগইন করুন।" });
+    }
+    const pkgs = getRowsAsObjects(SHEET_PACKAGES);
+    const pkg = pkgs.find((p) => p.id === pkgId);
+    if (!pkg) return jsonOut({ ok: false, error: "প্যাকেজ পাওয়া যায়নি।" });
+
+    const res = createBkashPayment(user, pkg, body.coupon_code || "");
+    if (res && res.bkashURL) {
+      return jsonOut({ ok: true, bkashURL: res.bkashURL });
+    }
+    return jsonOut({ ok: false, error: res.statusMessage || res.error || "bKash পেমেন্ট শুরু করা যায়নি।" });
+  }
+
+  return jsonOut({ ok: false, error: "Invalid action" });
+}

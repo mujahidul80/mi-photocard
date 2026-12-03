@@ -1,0 +1,435 @@
+(function () {
+  // এখানে আপনার Google Apps Script Web App URL বসান:
+  const GAS_URL = "";
+
+  const CACHE_KEY = "mi_saas_config_v3";
+  const USER_KEY = "mi_saas_user_v3";
+
+  let liveConfig = { settings: {}, packages: [] };
+
+  function getStoredUser() {
+    try {
+      return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function setStoredUser(u) {
+    if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
+    else localStorage.removeItem(USER_KEY);
+  }
+
+  function injectStyles() {
+    if (document.getElementById("mi-saas-styles")) return;
+    const style = document.createElement("style");
+    style.id = "mi-saas-styles";
+    style.textContent = `
+      #mi-notice-bar {
+        background: linear-gradient(90deg, #4f46e5, #6366f1);
+        color: #fff; font-size: 13px; font-weight: 600;
+        padding: 8px 16px; text-align: center; position: relative; z-index: 60;
+      }
+      .mi-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(15, 23, 42, 0.82); backdrop-filter: blur(6px);
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+        font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+      }
+      .mi-card {
+        width: 100%; max-width: 440px; background: #fff; color: #0f172a;
+        border-radius: 16px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+        max-height: 92vh; overflow-y: auto;
+      }
+      .mi-card.wide { max-width: 820px; }
+      .mi-tabs {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+        background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 16px;
+      }
+      .mi-tab {
+        border: 0; background: transparent; padding: 8px; border-radius: 8px;
+        font-weight: 700; font-size: 14px; cursor: pointer; color: #475569; font-family: inherit;
+      }
+      .mi-tab.active { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+      .mi-input {
+        width: 100%; box-sizing: border-box; padding: 10px 12px;
+        border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px;
+        margin-top: 4px; margin-bottom: 12px; font-family: inherit;
+      }
+      .mi-btn {
+        border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600;
+        font-size: 14px; cursor: pointer; font-family: inherit;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .mi-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+      .mi-btn-primary { background: #4f46e5; color: #fff; }
+      .mi-btn-bkash { background: #e2136e; color: #fff; }
+      .mi-btn-secondary { background: #f1f5f9; color: #0f172a; }
+      .mi-err { color: #dc2626; font-size: 13px; margin-bottom: 10px; font-weight: 600; }
+      .mi-ok { color: #059669; font-size: 13px; margin-bottom: 10px; font-weight: 600; }
+      .mi-pkg-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px; margin: 14px 0;
+      }
+      .mi-pkg {
+        border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px;
+        display: flex; flex-direction: column; justify-content: space-between; background: #f8fafc;
+      }
+      .mi-pkg-badge {
+        display: inline-block; background: #eef2ff; color: #4f46e5;
+        font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px;
+      }
+      .mi-float-bar {
+        position: fixed; bottom: 14px; right: 14px; z-index: 9000;
+        display: flex; gap: 6px; align-items: center; background: rgba(15, 23, 42, 0.92);
+        color: #fff; padding: 6px 10px; border-radius: 999px; font-size: 12px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      }
+      .mi-float-bar button {
+        background: #4f46e5; color: #fff; border: 0; border-radius: 999px;
+        padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+      }
+      .mi-float-bar button.sec { background: #334155; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  async function postGas(payload) {
+    const resp = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+    });
+    return resp.json();
+  }
+
+  function applySettings(cfg) {
+    if (!cfg || !cfg.settings) return;
+    liveConfig = cfg;
+    const s = cfg.settings;
+
+    if (s.site_name) document.title = `${s.site_name} — নিউজ ফটো কার্ড জেনারেটর`;
+
+    const oldBar = document.getElementById("mi-notice-bar");
+    if (oldBar) oldBar.remove();
+    if (String(s.notice_show).toUpperCase() === "TRUE" && s.notice_text) {
+      const bar = document.createElement("div");
+      bar.id = "mi-notice-bar";
+      bar.textContent = s.notice_text;
+      document.body.prepend(bar);
+    }
+
+    if (s.whatsapp) {
+      document.querySelectorAll('a[href*="wa.me/"]').forEach((a) => {
+        a.href = a.href.replace(/wa\.me\/\d+/, `wa.me/${s.whatsapp}`);
+      });
+    }
+
+    const oldMaint = document.getElementById("mi-maint-overlay");
+    if (oldMaint) oldMaint.remove();
+    if (String(s.maintenance).toUpperCase() === "TRUE") {
+      const ov = document.createElement("div");
+      ov.id = "mi-maint-overlay";
+      ov.className = "mi-overlay";
+      ov.innerHTML = `
+        <div class="mi-card" style="text-align:center">
+          <div style="font-size:36px;margin-bottom:8px;">🛠️</div>
+          <h2 style="margin:0 0 8px;">সাইট আপডেটের কাজ চলছে</h2>
+          <p style="color:#64748b;font-size:14px;margin:0;">কিছুক্ষণের মধ্যেই আবার চালু হবে।</p>
+        </div>`;
+      document.body.appendChild(ov);
+      return;
+    }
+
+    const oldGate = document.getElementById("mi-auth-overlay");
+    if (oldGate) oldGate.remove();
+
+    const user = getStoredUser();
+    if (String(s.require_login).toUpperCase() === "TRUE") {
+      if (!user) showAuthModal();
+      else if (!user.is_active_sub) showPackageModal(true);
+    }
+    renderFloatBar();
+  }
+
+  function showAuthModal() {
+    if (document.getElementById("mi-auth-overlay")) return;
+    const ov = document.createElement("div");
+    ov.id = "mi-auth-overlay";
+    ov.className = "mi-overlay";
+    ov.innerHTML = `
+      <div class="mi-card">
+        <div class="mi-tabs">
+          <button class="mi-tab active" id="tab-login">লগইন</button>
+          <button class="mi-tab" id="tab-reg">নতুন রেজিস্ট্রেশন</button>
+        </div>
+        <div class="mi-err" id="mi-auth-err" style="display:none;"></div>
+
+        <div id="pane-login">
+          <label style="font-size:13px;font-weight:600;">ইউজারনেম</label>
+          <input class="mi-input" id="l-user" placeholder="আপনার ইউজারনেম" />
+          <label style="font-size:13px;font-weight:600;">পাসওয়ার্ড</label>
+          <input class="mi-input" id="l-pass" type="password" placeholder="••••••" />
+          <button class="mi-btn mi-btn-primary" id="btn-login" style="width:100%;">লগইন করুন</button>
+        </div>
+
+        <div id="pane-reg" style="display:none;">
+          <label style="font-size:13px;font-weight:600;">আপনার নাম *</label>
+          <input class="mi-input" id="r-name" placeholder="যেমন: রাকিব হাসান" />
+          <label style="font-size:13px;font-weight:600;">ইমেইল / Gmail *</label>
+          <input class="mi-input" id="r-email" type="email" placeholder="example@gmail.com" />
+          <label style="font-size:13px;font-weight:600;">মোবাইল নম্বর *</label>
+          <input class="mi-input" id="r-phone" placeholder="01XXXXXXXXX" />
+          <label style="font-size:13px;font-weight:600;">ইউজারনেম (ইংরেজিতে) *</label>
+          <input class="mi-input" id="r-user" placeholder="rakib123" />
+          <label style="font-size:13px;font-weight:600;">পাসওয়ার্ড *</label>
+          <input class="mi-input" id="r-pass" type="password" placeholder="কমপক্ষে ৪ অক্ষর" />
+          <button class="mi-btn mi-btn-primary" id="btn-reg" style="width:100%;">অ্যাকাউন্ট তৈরি করুন</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    const errEl = ov.querySelector("#mi-auth-err");
+    const tLogin = ov.querySelector("#tab-login");
+    const tReg = ov.querySelector("#tab-reg");
+    const pLogin = ov.querySelector("#pane-login");
+    const pReg = ov.querySelector("#pane-reg");
+
+    tLogin.onclick = () => {
+      tLogin.classList.add("active"); tReg.classList.remove("active");
+      pLogin.style.display = "block"; pReg.style.display = "none"; errEl.style.display = "none";
+    };
+    tReg.onclick = () => {
+      tReg.classList.add("active"); tLogin.classList.remove("active");
+      pReg.style.display = "block"; pLogin.style.display = "none"; errEl.style.display = "none";
+    };
+
+    ov.querySelector("#btn-login").onclick = async () => {
+      const btn = ov.querySelector("#btn-login");
+      errEl.style.display = "none"; btn.disabled = true; btn.textContent = "যাচাই হচ্ছে...";
+      try {
+        const res = await postGas({
+          action: "login",
+          username: ov.querySelector("#l-user").value,
+          password: ov.querySelector("#l-pass").value,
+        });
+        if (!res.ok) throw new Error(res.error || "লগইন ব্যর্থ হয়েছে");
+        setStoredUser(res.user);
+        ov.remove();
+        applySettings(liveConfig);
+      } catch (e) {
+        errEl.textContent = e.message; errEl.style.display = "block";
+      } finally {
+        btn.disabled = false; btn.textContent = "লগইন করুন";
+      }
+    };
+
+    ov.querySelector("#btn-reg").onclick = async () => {
+      const btn = ov.querySelector("#btn-reg");
+      errEl.style.display = "none"; btn.disabled = true; btn.textContent = "রেজিস্ট্রেশন হচ্ছে...";
+      try {
+        const res = await postGas({
+          action: "register",
+          name: ov.querySelector("#r-name").value,
+          email: ov.querySelector("#r-email").value,
+          phone: ov.querySelector("#r-phone").value,
+          username: ov.querySelector("#r-user").value,
+          password: ov.querySelector("#r-pass").value,
+        });
+        if (!res.ok) throw new Error(res.error || "রেজিস্ট্রেশন ব্যর্থ হয়েছে");
+        setStoredUser(res.user);
+        ov.remove();
+        applySettings(liveConfig);
+      } catch (e) {
+        errEl.textContent = e.message; errEl.style.display = "block";
+      } finally {
+        btn.disabled = false; btn.textContent = "অ্যাকাউন্ট তৈরি করুন";
+      }
+    };
+  }
+
+  function showPackageModal(isLocked) {
+    const old = document.getElementById("mi-pkg-overlay");
+    if (old) old.remove();
+
+    const user = getStoredUser();
+    const pkgs = liveConfig.packages || [];
+
+    const ov = document.createElement("div");
+    ov.id = "mi-pkg-overlay";
+    ov.className = "mi-overlay";
+    ov.innerHTML = `
+      <div class="mi-card wide">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h2 style="margin:0;">প্যাকেজ নির্বাচন করুন</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:#64748b;">
+              bKash পেমেন্টের সাথে সাথেই অটোমেটিক আপনার অ্যাকাউন্ট অ্যাক্টিভ হয়ে যাবে ও ইমেইল পাবেন।
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            ${isLocked ? `<button class="mi-btn mi-btn-secondary" id="mi-pkg-logout">লগআউট</button>` : `<button class="mi-btn mi-btn-secondary" id="mi-pkg-close">বন্ধ করুন</button>`}
+          </div>
+        </div>
+
+        <div class="mi-pkg-grid">
+          ${pkgs.map((p) => `
+            <div class="mi-pkg">
+              <div>
+                ${p.badge ? `<span class="mi-pkg-badge">${p.badge}</span>` : ""}
+                <h3 style="margin:4px 0;">${p.name}</h3>
+                <div style="font-size:24px;font-weight:800;color:#4f46e5;margin:6px 0;">৳${p.price} <span style="font-size:13px;color:#64748b;font-weight:500;">/ ${p.duration_days} দিন</span></div>
+                <ul style="margin:8px 0 14px;padding-left:18px;font-size:13px;color:#334155;">
+                  ${String(p.features || "").split("|").filter(Boolean).map((f) => `<li>${f}</li>`).join("")}
+                </ul>
+              </div>
+              <button class="mi-btn mi-btn-bkash mi-buy-btn" data-id="${p.id}">bKash দিয়ে কিনুন</button>
+            </div>
+          `).join("")}
+        </div>
+
+        <div id="mi-checkout" style="display:none;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:10px;">
+          <h3 style="margin:0 0 10px;" id="chk-title"></h3>
+          <div class="mi-err" id="chk-err" style="display:none;"></div>
+          <div class="mi-ok" id="chk-ok" style="display:none;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input class="mi-input" id="chk-coupon" placeholder="কুপন কোড থাকলে লিখুন (যেমন: SAVE20)" style="flex:1;min-width:200px;margin:0;" />
+            <button class="mi-btn mi-btn-secondary" id="chk-apply">অ্যাপ্লাই</button>
+            <button class="mi-btn mi-btn-bkash" id="chk-pay">Pay with bKash</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    const closeBtn = ov.querySelector("#mi-pkg-close");
+    if (closeBtn) closeBtn.onclick = () => ov.remove();
+
+    const logoutBtn = ov.querySelector("#mi-pkg-logout");
+    if (logoutBtn) logoutBtn.onclick = () => { setStoredUser(null); location.reload(); };
+
+    let selectedPkg = null;
+    let appliedCoupon = "";
+
+    ov.querySelectorAll(".mi-buy-btn").forEach((btn) => {
+      btn.onclick = () => {
+        selectedPkg = pkgs.find((p) => p.id === btn.dataset.id);
+        if (!selectedPkg) return;
+        appliedCoupon = "";
+        ov.querySelector("#chk-coupon").value = "";
+        ov.querySelector("#mi-checkout").style.display = "block";
+        ov.querySelector("#chk-title").textContent = `${selectedPkg.name} — ৳${selectedPkg.price} (${selectedPkg.duration_days} দিন)`;
+        ov.querySelector("#chk-pay").textContent = `Pay ৳${selectedPkg.price} with bKash`;
+        ov.querySelector("#chk-err").style.display = "none";
+        ov.querySelector("#chk-ok").style.display = "none";
+      };
+    });
+
+    ov.querySelector("#chk-apply").onclick = async () => {
+      if (!selectedPkg) return;
+      const code = ov.querySelector("#chk-coupon").value.trim();
+      const errEl = ov.querySelector("#chk-err");
+      const okEl = ov.querySelector("#chk-ok");
+      errEl.style.display = "none"; okEl.style.display = "none";
+      const res = await postGas({ action: "check_coupon", package_id: selectedPkg.id, coupon_code: code });
+      if (res.valid) {
+        appliedCoupon = code;
+        okEl.textContent = res.message; okEl.style.display = "block";
+        ov.querySelector("#chk-pay").textContent = `Pay ৳${res.final_amount} with bKash`;
+      } else {
+        appliedCoupon = "";
+        errEl.textContent = res.message; errEl.style.display = "block";
+      }
+    };
+
+    ov.querySelector("#chk-pay").onclick = async () => {
+      if (!selectedPkg || !user) return;
+      const errEl = ov.querySelector("#chk-err");
+      const btn = ov.querySelector("#chk-pay");
+      errEl.style.display = "none"; btn.disabled = true; btn.textContent = "bKash গেটওয়ে চালু হচ্ছে...";
+      try {
+        const res = await postGas({
+          action: "create_bkash_payment",
+          username: user.username,
+          session_token: user.session_token,
+          package_id: selectedPkg.id,
+          coupon_code: appliedCoupon,
+        });
+        if (!res.ok || !res.bkashURL) throw new Error(res.error || "পেমেন্ট শুরু করা যায়নি");
+        window.location.href = res.bkashURL;
+      } catch (e) {
+        errEl.textContent = e.message; errEl.style.display = "block";
+        btn.disabled = false; btn.textContent = "Pay with bKash";
+      }
+    };
+  }
+
+  function renderFloatBar() {
+    const old = document.getElementById("mi-float-bar");
+    if (old) old.remove();
+    const user = getStoredUser();
+    if (!GAS_URL) return;
+    const bar = document.createElement("div");
+    bar.id = "mi-float-bar";
+    bar.className = "mi-float-bar";
+    if (user) {
+      bar.innerHTML = `
+        <span>👤 ${user.name || user.username} (${user.plan || "free"})</span>
+        <button id="mi-open-pkg">প্যাকেজ</button>
+        <button class="sec" id="mi-logout-btn">লগআউট</button>
+      `;
+      document.body.appendChild(bar);
+      bar.querySelector("#mi-open-pkg").onclick = () => showPackageModal(false);
+      bar.querySelector("#mi-logout-btn").onclick = () => { setStoredUser(null); location.reload(); };
+    } else {
+      bar.innerHTML = `<button id="mi-open-login">লগইন / রেজিস্টার</button>`;
+      document.body.appendChild(bar);
+      bar.querySelector("#mi-open-login").onclick = showAuthModal;
+    }
+  }
+
+  async function verifySessionIfAny() {
+    const user = getStoredUser();
+    if (!user || !user.username || !user.session_token || !GAS_URL) return;
+    try {
+      const res = await postGas({
+        action: "verify_session",
+        username: user.username,
+        session_token: user.session_token,
+      });
+      if (res.ok && res.user) setStoredUser(res.user);
+      else setStoredUser(null);
+    } catch {}
+  }
+
+  async function init() {
+    injectStyles();
+    if (!GAS_URL) return;
+
+    await verifySessionIfAny();
+    if (location.search.includes("payment=success")) {
+      history.replaceState(null, "", location.pathname);
+    }
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (cached) applySettings(cached);
+    } catch {}
+
+    try {
+      const resp = await fetch(`${GAS_URL}?action=config`);
+      const data = await resp.json();
+      if (data && data.ok) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        applySettings(data);
+      }
+    } catch {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

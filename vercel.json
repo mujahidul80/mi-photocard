@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/Clone/api/:path*", "destination": "/api/:path*" },
+    { "source": "/Clone/:path*", "destination": "/:path*" },
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/((?!api/|assets/|fonts/|templates/|favicon).*)", "destination": "/index.html" }
+  ]
+}
