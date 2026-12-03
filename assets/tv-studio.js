@@ -1,22 +1,12 @@
 (function () {
-  window.mountMiTvStudio = function (container) {
+  window.mountMiTvStudio = function (container, mode) {
     if (!container) return;
+    const activeMode = mode === "bulk" ? "bulk" : "card";
 
     container.innerHTML = `
       <style>
         .tvs-wrap { color: #0f172a; }
         .dark .tvs-wrap { color: #e2e8f0; }
-        .tvs-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-        .tvs-tab {
-          padding: 11px 14px; border-radius: 12px; border: 1px solid #e2e8f0;
-          background: #ffffff; color: #475569; font-weight: 700; font-size: 14px;
-          cursor: pointer; transition: 0.15s ease;
-        }
-        .dark .tvs-tab { background: #111827; border-color: #1f2937; color: #94a3b8; }
-        .tvs-tab.active {
-          background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff;
-          border-color: #4f46e5; box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
-        }
         .tvs-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; align-items: start; }
         @media (max-width: 860px) { .tvs-grid { grid-template-columns: 1fr; } }
         .tvs-card {
@@ -67,15 +57,24 @@
         }
         .dark .tvs-bulk-item { background: #0b0f19; border-color: #1f2937; }
         .tvs-bulk-item img { width: 100%; height: 68px; object-fit: cover; border-radius: 5px; }
+        .tvs-pin-overlay {
+          position: fixed; inset: 0; z-index: 99999; background: rgba(15, 23, 42, 0.8);
+          backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .tvs-pin-box {
+          width: 100%; max-width: 340px; background: #ffffff; color: #0f172a;
+          border-radius: 16px; padding: 22px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .dark .tvs-pin-box { background: #111827; color: #f8fafc; border: 1px solid #1f2937; }
+        .tvs-pin-box input {
+          width: 100%; padding: 10px; border-radius: 10px; border: 1.5px solid #cbd5e1;
+          text-align: center; font-size: 18px; letter-spacing: 4px; margin: 12px 0; box-sizing: border-box;
+        }
+        .dark .tvs-pin-box input { background: #0b0f19; border-color: #334155; color: #fff; }
       </style>
 
       <div class="tvs-wrap">
-        <div class="tvs-tabs">
-          <button type="button" class="tvs-tab active" id="tvsTabCard">📺 টিভি নিউজ ও তারিখ কার্ড (৬টি থিম)</button>
-          <button type="button" class="tvs-tab" id="tvsTabBulk">📁 বাল্ক ওয়াটারমার্ক স্টুডিও</button>
-        </div>
-
-        <div id="tvsPaneCard">
+        <div id="tvsPaneCard" style="display:${activeMode === "card" ? "block" : "none"};">
           <div class="tvs-grid">
             <div>
               <div class="tvs-card">
@@ -97,7 +96,7 @@
               <div class="tvs-card">
                 <h3>২. ব্যাকগ্রাউন্ড ও লোগো</h3>
                 <div class="tvs-row"><label>ব্যাকগ্রাউন্ড ছবি আপলোড:</label><input type="file" id="tvsBgIn" accept="image/*" /></div>
-                <div class="tvs-row"><label>কাস্টম লোগো আপলোড:</label><input type="file" id="tvsLogoIn" accept="image/*" /></div>
+                <div class="tvs-row"><label>কাস্টম লোগো আপলোড (পাসওয়ার্ড মুক্ত):</label><input type="file" id="tvsLogoIn" accept="image/*" /></div>
                 <div class="tvs-row">
                   <label>লোগো সাইজ: <span id="tvsLogoZoomVal">1.0x</span></label>
                   <input type="range" id="tvsLogoZoom" min="0.4" max="2.2" step="0.05" value="1" style="width:100%;" />
@@ -150,12 +149,12 @@
           </div>
         </div>
 
-        <div id="tvsPaneBulk" style="display:none;">
+        <div id="tvsPaneBulk" style="display:${activeMode === "bulk" ? "block" : "none"};">
           <div class="tvs-card">
             <h3>বাল্ক ওয়াটারমার্ক স্টুডিও (একসাথে অনেক ছবিতে লোগো বসান)</h3>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
               <div class="tvs-row"><label>একাধিক ছবি সিলেক্ট করুন:</label><input type="file" id="tvsBulkFiles" multiple accept="image/*" /></div>
-              <div class="tvs-row"><label>ওয়াটারমার্ক লোগো আপলোড:</label><input type="file" id="tvsBulkLogo" accept="image/*" /></div>
+              <div class="tvs-row"><label>ওয়াটারমার্ক লোগো আপলোড (পাসওয়ার্ড মুক্ত):</label><input type="file" id="tvsBulkLogo" accept="image/*" /></div>
               <div class="tvs-row">
                 <label>লোগোর অবস্থান:</label>
                 <select id="tvsBulkPos">
@@ -181,19 +180,33 @@
           </div>
         </div>
       </div>
+
+      <div class="tvs-pin-overlay" id="tvsPinModal">
+        <div class="tvs-pin-box">
+          <h3 style="margin:0 0 6px;font-size:18px;font-weight:800;color:#4f46e5;">লোগো ভেরিফিকেশন</h3>
+          <p style="margin:0;font-size:13px;color:#64748b;">ডিফল্ট লোগো ব্যবহার করে ডাউনলোডের জন্য সিকিউরিটি পাসওয়ার্ড দিন:</p>
+          <input type="password" id="tvsPinInput" maxlength="10" placeholder="••••" autocomplete="off" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="tvs-btn" id="tvsPinCancel" style="background:#e2e8f0;color:#0f172a;">বাতিল</button>
+            <button type="button" class="tvs-btn tvs-btn-primary" id="tvsPinConfirm">নিশ্চিত করুন</button>
+          </div>
+        </div>
+      </div>
     `;
 
     const $ = (id) => container.querySelector("#" + id);
-    const canvas = $("tvsCanvas");
-    const ctx = canvas.getContext("2d");
-
     const DEFAULT_LOGO_URL = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiBf15DyUEuscZ6w0b08NrhlMpytWlwd4-fzbfIm23s1pUs-A5gDY0h6LyzChhbcrfQmwBg3_F5koJ_uSisT9FwiffyBA914ZB6PUVrNvl4f7_jsBGr2q_fMfov2uc3ReC2oYQCAraMKL3P_nyZUShsV8hXi-jtyqzifwmbR8FAyYX-DJpQbDF7YTimgA/s320/logo_1771581604.webp";
     const LOGO_STORE_KEY = "mi_tv_studio_custom_logo";
+    const REQUIRED_PIN = "2233";
 
     let subMode = "date";
     let theme = 1;
     let bgImg = null;
     let logoImg = new Image();
+    const savedLogo = localStorage.getItem(LOGO_STORE_KEY);
+    let isCustomLogoActive = Boolean(savedLogo);
+    let isPinUnlocked = false;
+    let pendingAction = null;
 
     function makeLogoTransparent(imgEl, cb) {
       try {
@@ -224,9 +237,7 @@
           return;
         }
         cb(imgEl);
-      } catch {
-        cb(imgEl);
-      }
+      } catch { cb(imgEl); }
     }
 
     function loadLogoSource(src) {
@@ -251,8 +262,39 @@
         });
     }
 
-    loadLogoSource(localStorage.getItem(LOGO_STORE_KEY) || DEFAULT_LOGO_URL);
+    loadLogoSource(savedLogo || DEFAULT_LOGO_URL);
 
+    function runWithPinCheck(fn) {
+      if (window.__miCanDownload && !window.__miCanDownload()) return;
+      if (isCustomLogoActive || isPinUnlocked) {
+        fn();
+        return;
+      }
+      pendingAction = fn;
+      $("tvsPinInput").value = "";
+      $("tvsPinModal").style.display = "flex";
+      $("tvsPinInput").focus();
+    }
+
+    $("tvsPinCancel").onclick = () => { $("tvsPinModal").style.display = "none"; pendingAction = null; };
+    function confirmPin() {
+      if ($("tvsPinInput").value.trim() === REQUIRED_PIN) {
+        isPinUnlocked = true;
+        const fn = pendingAction;
+        $("tvsPinModal").style.display = "none";
+        pendingAction = null;
+        if (fn) fn();
+      } else {
+        alert("ভুল পাসওয়ার্ড! সঠিক পাসওয়ার্ড দিন।");
+        $("tvsPinInput").value = "";
+        $("tvsPinInput").focus();
+      }
+    }
+    $("tvsPinConfirm").onclick = confirmPin;
+    $("tvsPinInput").onkeyup = (e) => { if (e.key === "Enter") confirmPin(); };
+
+    const canvas = $("tvsCanvas");
+    const ctx = canvas.getContext("2d");
     let logoZoom = 1, subSz = 28, bri = 100, con = 100, sat = 100, blu = 0;
     let bgZoom = 1, bgPanX = 0, bgPanY = 0, isPan = false, panX0 = 0, panY0 = 0, pinch0 = null, z0 = 1;
 
@@ -408,8 +450,6 @@
       }
     }
 
-    $("tvsTabCard").onclick = () => { $("tvsTabCard").classList.add("active"); $("tvsTabBulk").classList.remove("active"); $("tvsPaneCard").style.display = "block"; $("tvsPaneBulk").style.display = "none"; };
-    $("tvsTabBulk").onclick = () => { $("tvsTabBulk").classList.add("active"); $("tvsTabCard").classList.remove("active"); $("tvsPaneBulk").style.display = "block"; $("tvsPaneCard").style.display = "none"; drawBulkPreview(); };
     $("tvsSubDate").onclick = () => { subMode = "date"; $("tvsSubDate").classList.add("active"); $("tvsSubNews").classList.remove("active"); $("tvsDateBox").style.display = "block"; $("tvsNewsBox").style.display = "none"; draw(); };
     $("tvsSubNews").onclick = () => { subMode = "news"; $("tvsSubNews").classList.add("active"); $("tvsSubDate").classList.remove("active"); $("tvsNewsBox").style.display = "block"; $("tvsDateBox").style.display = "none"; draw(); };
 
@@ -431,6 +471,7 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         const dataUrl = ev.target.result;
+        isCustomLogoActive = true;
         try { localStorage.setItem(LOGO_STORE_KEY, dataUrl); } catch {}
         loadLogoSource(dataUrl);
       };
@@ -465,11 +506,12 @@
     canvas.addEventListener("touchend", () => { isPan = false; pinch0 = null; });
 
     $("tvsDownloadCard").onclick = () => {
-      if (window.__miCanDownload && !window.__miCanDownload()) return;
-      const a = document.createElement("a");
-      a.download = "mi-tv-card-" + Date.now() + ".jpg";
-      a.href = canvas.toDataURL("image/jpeg", 0.95);
-      a.click();
+      runWithPinCheck(() => {
+        const a = document.createElement("a");
+        a.download = "mi-tv-card-" + Date.now() + ".jpg";
+        a.href = canvas.toDataURL("image/jpeg", 0.95);
+        a.click();
+      });
     };
 
     // Bulk Watermark
@@ -518,7 +560,7 @@
         const d = document.createElement("div"); d.className = "tvs-bulk-item";
         d.innerHTML = `<img src="${URL.createObjectURL(f)}"><div style="display:flex;gap:4px;margin-top:5px;"><button type="button" class="tvs-btn tvs-btn-green" style="flex:1;padding:4px;font-size:11px;">#${idx + 1}</button><button type="button" class="tvs-btn" style="background:#dc2626;color:#fff;padding:4px 7px;font-size:11px;">✕</button></div>`;
         const btns = d.querySelectorAll("button");
-        btns[0].onclick = () => { if (window.__miCanDownload && !window.__miCanDownload()) return; downloadSingleBulk(f); };
+        btns[0].onclick = () => runWithPinCheck(() => downloadSingleBulk(f));
         btns[1].onclick = () => { bulkFiles.splice(idx, 1); $("tvsBulkStat").textContent = bulkFiles.length ? `${bulkFiles.length}টি ছবি` : "কোনো ছবি নেই"; drawBulkPreview(); renderBulkList(); };
         list.appendChild(d);
       });
@@ -530,16 +572,17 @@
       drawBulkPreview(); renderBulkList();
     };
     ["tvsBulkPos", "tvsBulkScale", "tvsBulkAlpha"].forEach((id) => { $(id).oninput = drawBulkPreview; $(id).onchange = drawBulkPreview; });
-    $("tvsBulkDownAll").onclick = async () => {
+    $("tvsBulkDownAll").onclick = () => {
       if (!bulkFiles.length) return alert("অনুগ্রহ করে ছবি সিলেক্ট করুন!");
-      if (window.__miCanDownload && !window.__miCanDownload()) return;
-      const btn = $("tvsBulkDownAll"), prog = $("tvsBulkProg"); btn.disabled = true;
-      for (let i = 0; i < bulkFiles.length; i++) {
-        prog.textContent = `ডাউনলোড হচ্ছে (${i + 1} / ${bulkFiles.length})...`;
-        await downloadSingleBulk(bulkFiles[i]);
-        await new Promise((r) => setTimeout(r, 600));
-      }
-      prog.textContent = "সব ছবি সফলভাবে ডাউনলোড হয়েছে ✓"; btn.disabled = false;
+      runWithPinCheck(async () => {
+        const btn = $("tvsBulkDownAll"), prog = $("tvsBulkProg"); btn.disabled = true;
+        for (let i = 0; i < bulkFiles.length; i++) {
+          prog.textContent = `ডাউনলোড হচ্ছে (${i + 1} / ${bulkFiles.length})...`;
+          await downloadSingleBulk(bulkFiles[i]);
+          await new Promise((r) => setTimeout(r, 600));
+        }
+        prog.textContent = "সব ছবি সফলভাবে ডাউনলোড হয়েছে ✓"; btn.disabled = false;
+      });
     };
 
     if (document.fonts) document.fonts.ready.then(draw);
