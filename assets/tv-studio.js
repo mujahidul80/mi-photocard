@@ -187,12 +187,71 @@
     const canvas = $("tvsCanvas");
     const ctx = canvas.getContext("2d");
 
+    const DEFAULT_LOGO_URL = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiBf15DyUEuscZ6w0b08NrhlMpytWlwd4-fzbfIm23s1pUs-A5gDY0h6LyzChhbcrfQmwBg3_F5koJ_uSisT9FwiffyBA914ZB6PUVrNvl4f7_jsBGr2q_fMfov2uc3ReC2oYQCAraMKL3P_nyZUShsV8hXi-jtyqzifwmbR8FAyYX-DJpQbDF7YTimgA/s320/logo_1771581604.webp";
+    const LOGO_STORE_KEY = "mi_tv_studio_custom_logo";
+
     let subMode = "date";
     let theme = 1;
     let bgImg = null;
     let logoImg = new Image();
-    logoImg.src = (window.location.pathname.startsWith("/Clone") ? "/Clone" : "") + "/assets/mi_logo.svg";
-    logoImg.onload = () => { draw(); drawBulkPreview(); };
+
+    function makeLogoTransparent(imgEl, cb) {
+      try {
+        const w = imgEl.naturalWidth || imgEl.width;
+        const h = imgEl.naturalHeight || imgEl.height;
+        if (!w || !h) return cb(imgEl);
+        const oc = document.createElement("canvas");
+        oc.width = w; oc.height = h;
+        const octx = oc.getContext("2d");
+        octx.drawImage(imgEl, 0, 0);
+        const imgData = octx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const r0 = d[0], g0 = d[1], b0 = d[2], a0 = d[3];
+        if (a0 < 20) return cb(imgEl);
+        const isLight = r0 > 220 && g0 > 220 && b0 > 220;
+        const isDark = r0 < 35 && g0 < 35 && b0 < 35;
+        if (isLight || isDark) {
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            if ((isLight && r > 215 && g > 215 && b > 215) || (isDark && r < 35 && g < 35 && b < 35)) {
+              d[i + 3] = 0;
+            }
+          }
+          octx.putImageData(imgData, 0, 0);
+          const clean = new Image();
+          clean.onload = () => cb(clean);
+          clean.src = oc.toDataURL("image/png");
+          return;
+        }
+        cb(imgEl);
+      } catch {
+        cb(imgEl);
+      }
+    }
+
+    function loadLogoSource(src) {
+      const base = window.location.pathname.startsWith("/Clone") ? "/Clone" : "";
+      const fetchUrl = /^https?:\/\//i.test(src) ? `${base}/api/proxy-image?url=${encodeURIComponent(src)}` : src;
+      fetch(fetchUrl)
+        .then((r) => r.blob())
+        .then((blob) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const im = new Image();
+            im.onload = () => makeLogoTransparent(im, (clean) => { logoImg = clean; draw(); drawBulkPreview(); });
+            im.src = reader.result;
+          };
+          reader.readAsDataURL(blob);
+        })
+        .catch(() => {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => makeLogoTransparent(im, (clean) => { logoImg = clean; draw(); drawBulkPreview(); });
+          im.src = src;
+        });
+    }
+
+    loadLogoSource(localStorage.getItem(LOGO_STORE_KEY) || DEFAULT_LOGO_URL);
 
     let logoZoom = 1, subSz = 28, bri = 100, con = 100, sat = 100, blu = 0;
     let bgZoom = 1, bgPanX = 0, bgPanY = 0, isPan = false, panX0 = 0, panY0 = 0, pinch0 = null, z0 = 1;
@@ -369,8 +428,13 @@
     };
     const onLogo = (f) => {
       if (!f) return;
-      const im = new Image(); im.onload = () => { logoImg = im; draw(); drawBulkPreview(); };
-      im.src = URL.createObjectURL(f);
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        try { localStorage.setItem(LOGO_STORE_KEY, dataUrl); } catch {}
+        loadLogoSource(dataUrl);
+      };
+      reader.readAsDataURL(f);
     };
     $("tvsLogoIn").onchange = (e) => onLogo(e.target.files[0]);
     $("tvsBulkLogo").onchange = (e) => onLogo(e.target.files[0]);
