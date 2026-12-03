@@ -105,7 +105,7 @@ function extract_meta(string $html, string $baseUrl, string $apiBase): array {
 try {
     [$html, $status, $finalUrl] = fetch_remote_page($targetUrl);
     $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
-    $apiBase = preg_replace('#/api$#', '', rtrim($scriptDir, '/'));
+    $apiBase = preg_replace('#/(?:api|php-api)$#', '', rtrim($scriptDir, '/'));
     $data = extract_meta($html, $finalUrl, $apiBase);
     http_response_code(200);
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
