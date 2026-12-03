@@ -151,13 +151,38 @@ function jsonOut(data) {
   return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function sendSafeEmail(to, subject, body) {
+function sendSafeEmail(to, subject, body, htmlBody) {
   if (!to || !String(to).includes("@")) return;
   try {
-    MailApp.sendEmail({ to: String(to).trim(), subject: subject, body: body });
+    const opts = { to: String(to).trim(), subject: subject, body: body };
+    if (htmlBody) opts.htmlBody = htmlBody;
+    MailApp.sendEmail(opts);
   } catch (err) {
     Logger.log("Email error: " + err.message);
   }
+}
+
+function buildEmailHtml(siteName, badgeText, titleText, greeting, rowsHtml, footerNote) {
+  return `
+  <div style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
+    <div style="max-width:540px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 8px 24px rgba(15,23,42,0.06);">
+      <div style="background:linear-gradient(135deg,#4f46e5,#6366f1);padding:24px 24px 20px;color:#ffffff;">
+        <div style="display:inline-block;background:rgba(255,255,255,0.2);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:10px;">${badgeText}</div>
+        <h1 style="margin:0;font-size:22px;font-weight:800;">${siteName}</h1>
+        <p style="margin:6px 0 0;font-size:14px;opacity:0.92;">${titleText}</p>
+      </div>
+      <div style="padding:24px;">
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">${greeting}</p>
+        <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+          ${rowsHtml}
+        </table>
+        <p style="margin:18px 0 0;font-size:13px;color:#64748b;line-height:1.6;">${footerNote}</p>
+      </div>
+      <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 24px;text-align:center;font-size:12px;color:#94a3b8;">
+        © ${new Date().getFullYear()} ${siteName} • Automated Notification
+      </div>
+    </div>
+  </div>`;
 }
 
 function checkCoupon(code, baseAmount) {
@@ -329,17 +354,26 @@ function activateUserFromInvoice(invoiceNumber, trxID, paidAmount) {
 
   const settings = getSettingsMap();
   const siteName = settings.site_name || "Mi ফটোকার্ড";
+  const rowsHtml = `
+    <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">প্যাকেজ</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;text-align:right;">${pkgName}</td></tr>
+    <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">পরিমাণ</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#059669;text-align:right;">৳${paidAmount}</td></tr>
+    <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">Invoice</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:600;text-align:right;">${invoiceNumber}</td></tr>
+    <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">bKash TrxID</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;text-align:right;">${trxID}</td></tr>
+    <tr><td style="padding:10px 14px;color:#64748b;font-size:13px;">মেয়াদ শেষ</td><td style="padding:10px 14px;font-weight:700;color:#4f46e5;text-align:right;">${newExpire}</td></tr>
+  `;
+  const htmlBody = buildEmailHtml(
+    siteName,
+    "✅ পেমেন্ট কনফার্মড",
+    "আপনার প্যাকেজ সফলভাবে অ্যাক্টিভ হয়েছে!",
+    `আসসালামু আলাইকুম <b>${name || username}</b>,<br>আপনার bKash পেমেন্ট সফলভাবে সম্পন্ন হয়েছে। এখন আপনি আনলিমিটেড HD ফটোকার্ড ডাউনলোড করতে পারবেন।`,
+    rowsHtml,
+    "যেকোনো সহায়তার জন্য আমাদের WhatsApp সাপোর্টে যোগাযোগ করতে পারেন।"
+  );
   sendSafeEmail(
     email,
     `${siteName} — আপনার প্যাকেজ অ্যাক্টিভ হয়েছে!`,
-    `আসসালামু আলাইকুম ${name || username},\n\n` +
-      `${siteName}-এ আপনার bKash পেমেন্ট সফল হয়েছে এবং প্যাকেজ অ্যাক্টিভ করা হয়েছে।\n\n` +
-      `প্যাকেজ: ${pkgName}\n` +
-      `পরিমাণ: ৳${paidAmount}\n` +
-      `Invoice: ${invoiceNumber}\n` +
-      `TrxID: ${trxID}\n` +
-      `মেয়াদ শেষ: ${newExpire}\n\n` +
-      `ধন্যবাদ!`
+    `আসসালামু আলাইকুম ${name || username}, আপনার ${pkgName} প্যাকেজ (৳${paidAmount}, TrxID: ${trxID}) অ্যাক্টিভ হয়েছে। মেয়াদ: ${newExpire}।`,
+    htmlBody
   );
 }
 
@@ -468,14 +502,26 @@ function doPost(e) {
     SpreadsheetApp.flush();
 
     const siteName = settings.site_name || "Mi ফটোকার্ড";
+    const regRows = `
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">নাম</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;text-align:right;">${name}</td></tr>
+      <tr><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;">মোবাইল নম্বর</td><td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;text-align:right;">${phone}</td></tr>
+      <tr><td style="padding:10px 14px;color:#64748b;font-size:13px;">অ্যাকাউন্ট স্ট্যাটাস</td><td style="padding:10px 14px;font-weight:700;color:#4f46e5;text-align:right;">${trialDays > 0 ? `ফ্রি ট্রায়াল (${expiresAt} পর্যন্ত)` : "তৈরি হয়েছে"}</td></tr>
+    `;
+    const regHtml = buildEmailHtml(
+      siteName,
+      "🎉 স্বাগতম",
+      "আপনার নতুন অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!",
+      `আসসালামু আলাইকুম <b>${name}</b>,<br>${siteName}-এ রেজিস্ট্রেশন করার জন্য আন্তরিক ধন্যবাদ। আপনার মোবাইল নম্বর দিয়ে যেকোনো সময় লগইন করতে পারবেন।`,
+      regRows,
+      trialDays > 0
+        ? "আপনি ফ্রি ট্রায়াল সময়ের মধ্যে সব ফিচার ও HD ডাউনলোড ব্যবহার করতে পারবেন।"
+        : "সাইটে ফটোকার্ড এডিট করে পছন্দের প্যাকেজ অ্যাক্টিভ করে HD ডাউনলোড শুরু করুন।"
+    );
     sendSafeEmail(
       email,
       `${siteName} — আপনার অ্যাকাউন্ট তৈরি হয়েছে!`,
-      `আসসালামু আলাইকুম ${name},\n\n` +
-        `${siteName}-এ রেজিস্ট্রেশন করার জন্য ধন্যবাদ!\n\n` +
-        `মোবাইল নম্বর: ${phone}\n` +
-        (trialDays > 0 ? `ফ্রি ট্রায়াল মেয়াদ: ${expiresAt} পর্যন্ত\n` : `অ্যাকাউন্ট স্ট্যাটাস: তৈরি হয়েছে (প্যাকেজ কিনে অ্যাক্টিভ করুন)\n`) +
-        `\nধন্যবাদ!`
+      `আসসালামু আলাইকুম ${name}, ${siteName}-এ আপনার অ্যাকাউন্ট তৈরি হয়েছে। মোবাইল: ${phone}।`,
+      regHtml
     );
 
     return jsonOut({

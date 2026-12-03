@@ -243,6 +243,7 @@
   };
 
   function showAuthModal(infoMsg) {
+    if (typeof infoMsg !== "string") infoMsg = "";
     if (document.getElementById("mi-auth-overlay")) return;
     const siteName = (liveConfig.settings && liveConfig.settings.site_name) || "Mi ফটোকার্ড";
     const ov = document.createElement("div");
@@ -452,6 +453,7 @@
   }
 
   function showPackageModal(isLocked, infoMsg) {
+    if (typeof infoMsg !== "string") infoMsg = "";
     const old = document.getElementById("mi-pkg-overlay");
     if (old) old.remove();
 
@@ -584,14 +586,14 @@
           <span style="max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(user.name || user.phone || user.username)}</span>
         </button>
       `;
-      slot.querySelector("#mi-hdr-profile").onclick = showProfileModal;
+      slot.querySelector("#mi-hdr-profile").onclick = () => showProfileModal();
     } else {
       slot.innerHTML = `
         <button type="button" id="mi-hdr-login" style="display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">
           লগইন
         </button>
       `;
-      slot.querySelector("#mi-hdr-login").onclick = showAuthModal;
+      slot.querySelector("#mi-hdr-login").onclick = () => showAuthModal();
     }
   }
 
