@@ -210,7 +210,7 @@ function getBkashToken() {
   return { error: true, message: (data && (data.statusMessage || data.msg)) || JSON.stringify(data), detail: data };
 }
 
-function createBkashPayment(user, pkg, couponCode) {
+function createBkashPayment(user, pkg, couponCode, returnUrl) {
   const cfg = getBkashConfig();
   const token = getBkashToken();
   if (!token || typeof token === "object") {
@@ -244,6 +244,11 @@ function createBkashPayment(user, pkg, couponCode) {
   const data = JSON.parse(resp.getContentText());
 
   if (data.bkashURL) {
+    if (data.paymentID && returnUrl) {
+      try {
+        CacheService.getScriptCache().put("ret_" + data.paymentID, String(returnUrl), 3600);
+      } catch (e) {}
+    }
     const oSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_ORDERS);
     oSheet.appendRow([
       new Date(),
@@ -343,11 +348,17 @@ function activateUserFromInvoice(invoiceNumber, trxID, paidAmount) {
 function doGet(e) {
   if (e && e.parameter && e.parameter.status && e.parameter.paymentID) {
     const settings = getSettingsMap();
-    const siteUrl = settings.site_url || "/";
+    let cachedRet = "";
+    try {
+      cachedRet = CacheService.getScriptCache().get("ret_" + e.parameter.paymentID) || "";
+    } catch (err) {}
+    const siteUrl = cachedRet || settings.site_url || "/";
+    const sep = siteUrl.includes("?") ? "&" : "?";
+
     if (e.parameter.status === "success") {
       const result = executeBkashPayment(e.parameter.paymentID);
       if (result.transactionStatus === "Completed") {
-        const backUrl = siteUrl + (siteUrl.includes("?") ? "&" : "?") + "payment=success";
+        const backUrl = siteUrl + sep + "payment=success";
         return HtmlService.createHtmlOutput(`
           <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>পেমেন্ট সফল হয়েছে</title>
@@ -358,20 +369,30 @@ function doGet(e) {
             <div style="font-size:48px;">✅</div>
             <h2>পেমেন্ট সফল হয়েছে!</h2>
             <p style="color:#cbd5e1;">TrxID: <b>${result.trxID}</b> • ৳${result.amount}</p>
-            <p style="color:#94a3b8;font-size:14px;">আপনার প্যাকেজ অ্যাক্টিভ হয়েছে এবং কনফার্মেশন ইমেইল পাঠানো হয়েছে।</p>
-            <a class="btn" href="${backUrl}">সাইটে ফিরে যান</a>
+            <p style="color:#94a3b8;font-size:14px;">আপনার প্যাকেজ অ্যাক্টিভ হয়েছে। সাইটে ফিরে যাওয়া হচ্ছে...</p>
+            <a class="btn" href="${backUrl}">এখনই সাইটে ফিরে যান</a>
           </div>
-          <script>setTimeout(function(){ window.top.location.href = "${backUrl}"; }, 2500);</script>
+          <script>setTimeout(function(){ window.top.location.href = "${backUrl}"; }, 1800);</script>
           </body></html>
         `);
       }
     }
-    const failUrl = siteUrl + (siteUrl.includes("?") ? "&" : "?") + "payment=failed";
+    const statusParam = encodeURIComponent(String(e.parameter.status || "failed"));
+    const failUrl = siteUrl + sep + "payment=" + statusParam;
     return HtmlService.createHtmlOutput(`
-      <div style="font-family:system-ui,sans-serif;text-align:center;margin-top:80px;">
+      <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>পেমেন্ট সম্পন্ন হয়নি</title>
+      <style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center}
+      .box{background:#1e293b;border:2px solid #f59e0b;border-radius:20px;padding:32px;max-width:420px;width:100%}
+      .btn{display:inline-block;margin-top:18px;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:700}</style></head>
+      <body><div class="box">
+        <div style="font-size:48px;">⚠️</div>
         <h2>পেমেন্ট সম্পন্ন হয়নি (${e.parameter.status})</h2>
-        <a href="${failUrl}">সাইটে ফিরে যান</a>
+        <p style="color:#94a3b8;font-size:14px;">আপনাকে ওয়েবসাইটে ফিরিয়ে নেওয়া হচ্ছে...</p>
+        <a class="btn" href="${failUrl}">সাইটে ফিরে যান</a>
       </div>
+      <script>setTimeout(function(){ window.top.location.href = "${failUrl}"; }, 1800);</script>
+      </body></html>
     `);
   }
 
@@ -592,7 +613,7 @@ function doPost(e) {
     const pkg = pkgs.find((p) => p.id === pkgId);
     if (!pkg) return jsonOut({ ok: false, error: "প্যাকেজ পাওয়া যায়নি।" });
 
-    const res = createBkashPayment(user, pkg, body.coupon_code || "");
+    const res = createBkashPayment(user, pkg, body.coupon_code || "", body.return_url || "");
     if (res && res.bkashURL) {
       return jsonOut({ ok: true, bkashURL: res.bkashURL });
     }

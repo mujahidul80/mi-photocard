@@ -407,12 +407,18 @@
           <input class="mi-input" id="pf-new-pass" type="password" placeholder="কমপক্ষে ৪ অক্ষর" />
         </div>
 
-        <button class="mi-btn mi-btn-primary" id="pf-save" style="width:100%;">প্রোফাইল সেভ করুন</button>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="mi-btn mi-btn-primary" id="pf-save" style="flex:1;">প্রোফাইল সেভ করুন</button>
+          <button class="mi-btn mi-btn-secondary" id="pf-pkg">প্যাকেজ</button>
+          <button class="mi-btn mi-btn-secondary" id="pf-logout" style="color:#dc2626;">লগআউট</button>
+        </div>
       </div>
     `;
     document.body.appendChild(ov);
 
     ov.querySelector("#pf-close").onclick = () => ov.remove();
+    ov.querySelector("#pf-pkg").onclick = () => { ov.remove(); showPackageModal(false); };
+    ov.querySelector("#pf-logout").onclick = () => { setStoredUser(null); location.reload(); };
     ov.querySelector("#pf-save").onclick = async () => {
       const btn = ov.querySelector("#pf-save");
       const errEl = ov.querySelector("#pf-err");
@@ -553,6 +559,7 @@
           session_token: user.session_token,
           package_id: selectedPkg.id,
           coupon_code: appliedCoupon,
+          return_url: window.location.origin + (window.location.pathname.startsWith("/Clone") ? "/Clone/" : "/"),
         });
         if (!res.ok || !res.bkashURL) throw new Error(res.error || "পেমেন্ট শুরু করা যায়নি");
         window.location.href = res.bkashURL;
@@ -566,28 +573,25 @@
   function renderFloatBar() {
     const old = document.getElementById("mi-float-bar");
     if (old) old.remove();
+    const slot = document.getElementById("mi-header-auth");
+    if (!slot || !GAS_URL) return;
     const user = getStoredUser();
-    if (!GAS_URL) return;
-    const bar = document.createElement("div");
-    bar.id = "mi-float-bar";
-    bar.className = "mi-float-bar";
     if (user) {
       const initial = esc((user.name || user.username || "U").charAt(0).toUpperCase());
-      bar.innerHTML = `
-        <span class="mi-avatar">${initial}</span>
-        <span style="font-weight:600;padding-right:4px;">${esc(user.name || user.username)}</span>
-        <button class="sec" id="mi-open-profile">প্রোফাইল</button>
-        <button id="mi-open-pkg">প্যাকেজ</button>
-        <button class="danger" id="mi-logout-btn">লগআউট</button>
+      slot.innerHTML = `
+        <button type="button" id="mi-hdr-profile" style="display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:12.5px;font-weight:700;cursor:pointer;">
+          <span class="mi-avatar" style="width:20px;height:20px;font-size:11px;">${initial}</span>
+          <span style="max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(user.name || user.phone || user.username)}</span>
+        </button>
       `;
-      document.body.appendChild(bar);
-      bar.querySelector("#mi-open-profile").onclick = showProfileModal;
-      bar.querySelector("#mi-open-pkg").onclick = () => showPackageModal(false);
-      bar.querySelector("#mi-logout-btn").onclick = () => { setStoredUser(null); location.reload(); };
+      slot.querySelector("#mi-hdr-profile").onclick = showProfileModal;
     } else {
-      bar.innerHTML = `<button id="mi-open-login">লগইন / রেজিস্টার</button>`;
-      document.body.appendChild(bar);
-      bar.querySelector("#mi-open-login").onclick = showAuthModal;
+      slot.innerHTML = `
+        <button type="button" id="mi-hdr-login" style="display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;">
+          লগইন
+        </button>
+      `;
+      slot.querySelector("#mi-hdr-login").onclick = showAuthModal;
     }
   }
 
@@ -679,6 +683,9 @@
     if (!GAS_URL) return;
 
     const obs = new MutationObserver(() => {
+      if (!document.getElementById("mi-hdr-profile") && !document.getElementById("mi-hdr-login")) {
+        renderFloatBar();
+      }
       if (liveConfig && liveConfig.settings) {
         applyHomeBanner(liveConfig.settings);
         applyHomePackages(liveConfig);
@@ -686,8 +693,18 @@
     });
     obs.observe(document.body, { childList: true, subtree: true });
 
-    if (location.search.includes("payment=success")) {
+    const payParam = new URLSearchParams(location.search).get("payment");
+    if (payParam) {
       history.replaceState(null, "", location.pathname);
+      setTimeout(() => {
+        const toast = document.createElement("div");
+        toast.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:99999;padding:12px 20px;border-radius:12px;font-weight:700;font-size:14px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,0.25);background:" + (payParam === "success" ? "#059669" : "#d97706");
+        toast.textContent = payParam === "success"
+          ? "🎉 পেমেন্ট সফল হয়েছে! আপনার প্যাকেজ অ্যাক্টিভ করা হয়েছে।"
+          : "⚠️ পেমেন্ট সম্পন্ন হয়নি বা বাতিল করা হয়েছে।";
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 4500);
+      }, 300);
     }
 
     try {
