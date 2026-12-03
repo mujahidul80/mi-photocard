@@ -202,6 +202,7 @@
     }
 
     applyHomeBanner(s);
+    applyHomePackages(cfg);
 
     const oldMaint = document.getElementById("mi-maint-overlay");
     if (oldMaint) oldMaint.remove();
@@ -590,6 +591,52 @@
     }
   }
 
+  function applyHomePackages(cfg) {
+    const grid = document.getElementById("mi-home-pkg-grid");
+    if (!grid || !cfg || !Array.isArray(cfg.packages) || cfg.packages.length === 0) return;
+    const key = JSON.stringify(cfg.packages);
+    if (grid.dataset.miSynced === key) return;
+    grid.dataset.miSynced = key;
+
+    grid.innerHTML = cfg.packages.map((p, idx) => {
+      const isHi = idx === 1 || String(p.badge || "").includes("জনপ্রিয়");
+      const feats = String(p.features || "").split("|").filter(Boolean);
+      return `
+        <div class="flex flex-col justify-between rounded-xl bg-white p-6 transition-all duration-150 dark:bg-[#111827] ${isHi ? "border-2 border-[#4F46E5] shadow-md dark:border-indigo-500" : "border border-[#E5E7EB] shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:border-[#4F46E5]/50 dark:border-[#1F2937]"}">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[12px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-indigo-400">${esc(p.badge || "প্যাকেজ")}</span>
+              <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-[#64748B] dark:bg-slate-800 dark:text-slate-300">${esc(p.duration_days)} দিন</span>
+            </div>
+            <h3 class="mt-2 text-[22px] font-bold text-[#0F172A] dark:text-white">${esc(p.name)}</h3>
+            <div class="mt-2 text-[28px] font-extrabold text-[#0F172A] dark:text-white">৳${esc(p.price)}</div>
+            <ul class="mt-4 space-y-2 text-[14px] text-[#475569] dark:text-slate-300">
+              ${feats.map((f) => `<li class="flex items-start gap-2"><span style="color:#10b981;font-weight:800;">✓</span><span>${esc(f)}</span></li>`).join("")}
+            </ul>
+          </div>
+          <button type="button" class="mi-home-buy mt-6 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-lg ${isHi ? "bg-[#4F46E5] text-white hover:bg-[#4338CA]" : "border border-[#E5E7EB] bg-slate-50 text-[#0F172A] hover:bg-slate-100 dark:border-[#1F2937] dark:bg-slate-800 dark:text-white"} text-[14px] font-semibold transition-colors" data-id="${esc(p.id)}">
+            bKash দিয়ে কিনুন
+          </button>
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".mi-home-buy").forEach((btn) => {
+      btn.onclick = () => {
+        const user = getStoredUser();
+        if (!user) {
+          showAuthModal("প্যাকেজ কিনতে প্রথমে লগইন বা রেজিস্ট্রেশন করুন।");
+          return;
+        }
+        showPackageModal(false);
+        setTimeout(() => {
+          const targetBtn = document.querySelector(`#mi-pkg-overlay .mi-buy-btn[data-id="${btn.dataset.id}"]`);
+          if (targetBtn) targetBtn.click();
+        }, 50);
+      };
+    });
+  }
+
   function applyHomeBanner(s) {
     if (!s) return;
     const titleEl = document.getElementById("mi-home-promo-title");
@@ -632,7 +679,10 @@
     if (!GAS_URL) return;
 
     const obs = new MutationObserver(() => {
-      if (liveConfig && liveConfig.settings) applyHomeBanner(liveConfig.settings);
+      if (liveConfig && liveConfig.settings) {
+        applyHomeBanner(liveConfig.settings);
+        applyHomePackages(liveConfig);
+      }
     });
     obs.observe(document.body, { childList: true, subtree: true });
 
