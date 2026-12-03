@@ -609,39 +609,115 @@
       const isHi = idx === 1 || String(p.badge || "").includes("জনপ্রিয়");
       const feats = String(p.features || "").split("|").filter(Boolean);
       return `
-        <div class="flex flex-col justify-between rounded-xl bg-white p-6 transition-all duration-150 dark:bg-[#111827] ${isHi ? "border-2 border-[#4F46E5] shadow-md dark:border-indigo-500" : "border border-[#E5E7EB] shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:border-[#4F46E5]/50 dark:border-[#1F2937]"}">
+        <div class="mi-pkg" data-pkg-card="${esc(p.id)}" style="${isHi ? "border-color:#4f46e5;box-shadow:0 10px 26px rgba(79,70,229,0.12);" : ""}">
           <div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[12px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-indigo-400">${esc(p.badge || "প্যাকেজ")}</span>
-              <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-[#64748B] dark:bg-slate-800 dark:text-slate-300">${esc(p.duration_days)} দিন</span>
-            </div>
-            <h3 class="mt-2 text-[22px] font-bold text-[#0F172A] dark:text-white">${esc(p.name)}</h3>
-            <div class="mt-2 text-[28px] font-extrabold text-[#0F172A] dark:text-white">৳${esc(p.price)}</div>
-            <ul class="mt-4 space-y-2 text-[14px] text-[#475569] dark:text-slate-300">
-              ${feats.map((f) => `<li class="flex items-start gap-2"><span style="color:#10b981;font-weight:800;">✓</span><span>${esc(f)}</span></li>`).join("")}
+            ${p.badge ? `<span class="mi-pkg-badge">${esc(p.badge)}</span>` : ""}
+            <h3 style="margin:4px 0;font-size:19px;font-weight:800;">${esc(p.name)}</h3>
+            <div style="font-size:26px;font-weight:800;color:#4f46e5;margin:6px 0;">৳${esc(p.price)} <span style="font-size:13px;color:#64748b;font-weight:500;">/ ${esc(p.duration_days)} দিন</span></div>
+            <ul class="mi-feat-list">
+              ${feats.map((f) => `<li>${esc(f)}</li>`).join("")}
             </ul>
           </div>
-          <button type="button" class="mi-home-buy mt-6 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-lg ${isHi ? "bg-[#4F46E5] text-white hover:bg-[#4338CA]" : "border border-[#E5E7EB] bg-slate-50 text-[#0F172A] hover:bg-slate-100 dark:border-[#1F2937] dark:bg-slate-800 dark:text-white"} text-[14px] font-semibold transition-colors" data-id="${esc(p.id)}">
+          <button type="button" class="mi-btn mi-btn-bkash mi-home-buy" data-id="${esc(p.id)}" style="width:100%;">
             bKash দিয়ে কিনুন
           </button>
         </div>
       `;
     }).join("");
 
+    let chk = document.getElementById("mi-home-checkout");
+    if (!chk) {
+      chk = document.createElement("div");
+      chk.id = "mi-home-checkout";
+      chk.style.cssText = "display:none;margin-top:20px;padding:20px;border-radius:16px;border:1.5px solid #e2e8f0;background:#ffffff;box-shadow:0 10px 28px rgba(15,23,42,0.06);";
+      grid.insertAdjacentElement("afterend", chk);
+    }
+    chk.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-size:18px;font-weight:800;color:#0f172a;" id="hchk-title"></h3>
+          <p style="margin:3px 0 0;font-size:13px;color:#64748b;">bKash পেমেন্টের সাথে সাথেই অটোমেটিক আপনার অ্যাকাউন্ট অ্যাক্টিভ হয়ে যাবে ও ইমেইল পাবেন।</p>
+        </div>
+        <button type="button" class="mi-btn mi-btn-secondary" id="hchk-close" style="padding:6px 12px;font-size:12.5px;">✕ বন্ধ করুন</button>
+      </div>
+      <div class="mi-err" id="hchk-err" style="display:none;"></div>
+      <div class="mi-ok" id="hchk-ok" style="display:none;"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input class="mi-input" id="hchk-coupon" placeholder="কুপন কোড থাকলে লিখুন (যেমন: SAVE20)" style="flex:1;min-width:210px;margin:0;" />
+        <button type="button" class="mi-btn mi-btn-secondary" id="hchk-apply">অ্যাপ্লাই</button>
+        <button type="button" class="mi-btn mi-btn-bkash" id="hchk-pay">Pay with bKash</button>
+      </div>
+    `;
+
+    let selectedPkg = null;
+    let appliedCoupon = "";
+
+    chk.querySelector("#hchk-close").onclick = () => {
+      chk.style.display = "none";
+      grid.querySelectorAll(".mi-pkg").forEach((c) => (c.style.outline = ""));
+    };
+
     grid.querySelectorAll(".mi-home-buy").forEach((btn) => {
       btn.onclick = () => {
-        const user = getStoredUser();
-        if (!user) {
-          showAuthModal("প্যাকেজ কিনতে প্রথমে লগইন বা রেজিস্ট্রেশন করুন।");
-          return;
-        }
-        showPackageModal(false);
-        setTimeout(() => {
-          const targetBtn = document.querySelector(`#mi-pkg-overlay .mi-buy-btn[data-id="${btn.dataset.id}"]`);
-          if (targetBtn) targetBtn.click();
-        }, 50);
+        selectedPkg = cfg.packages.find((p) => p.id === btn.dataset.id);
+        if (!selectedPkg) return;
+        appliedCoupon = "";
+        grid.querySelectorAll(".mi-pkg").forEach((c) => {
+          c.style.outline = c.dataset.pkgCard === selectedPkg.id ? "2.5px solid #e2136e" : "";
+        });
+        chk.style.display = "block";
+        chk.querySelector("#hchk-coupon").value = "";
+        chk.querySelector("#hchk-title").textContent = `${selectedPkg.name} — ৳${selectedPkg.price} (${selectedPkg.duration_days} দিন)`;
+        chk.querySelector("#hchk-pay").textContent = `Pay ৳${selectedPkg.price} with bKash`;
+        chk.querySelector("#hchk-err").style.display = "none";
+        chk.querySelector("#hchk-ok").style.display = "none";
+        chk.scrollIntoView({ behavior: "smooth", block: "nearest" });
       };
     });
+
+    chk.querySelector("#hchk-apply").onclick = async () => {
+      if (!selectedPkg) return;
+      const code = chk.querySelector("#hchk-coupon").value.trim();
+      const errEl = chk.querySelector("#hchk-err");
+      const okEl = chk.querySelector("#hchk-ok");
+      errEl.style.display = "none"; okEl.style.display = "none";
+      const res = await postGas({ action: "check_coupon", package_id: selectedPkg.id, coupon_code: code });
+      if (res.valid) {
+        appliedCoupon = code;
+        okEl.textContent = res.message; okEl.style.display = "block";
+        chk.querySelector("#hchk-pay").textContent = `Pay ৳${res.final_amount} with bKash`;
+      } else {
+        appliedCoupon = "";
+        errEl.textContent = res.message; errEl.style.display = "block";
+      }
+    };
+
+    chk.querySelector("#hchk-pay").onclick = async () => {
+      if (!selectedPkg) return;
+      const user = getStoredUser();
+      if (!user) {
+        showAuthModal("প্যাকেজটি কিনতে প্রথমে আপনার মোবাইল নম্বর দিয়ে লগইন বা রেজিস্ট্রেশন করুন।");
+        return;
+      }
+      const errEl = chk.querySelector("#hchk-err");
+      const btn = chk.querySelector("#hchk-pay");
+      errEl.style.display = "none"; btn.disabled = true; btn.textContent = "bKash গেটওয়ে চালু হচ্ছে...";
+      try {
+        const res = await postGas({
+          action: "create_bkash_payment",
+          username: user.username,
+          session_token: user.session_token,
+          package_id: selectedPkg.id,
+          coupon_code: appliedCoupon,
+          return_url: window.location.origin + (window.location.pathname.startsWith("/Clone") ? "/Clone/" : "/"),
+        });
+        if (!res.ok || !res.bkashURL) throw new Error(res.error || "পেমেন্ট শুরু করা যায়নি");
+        window.location.href = res.bkashURL;
+      } catch (e) {
+        errEl.textContent = e.message; errEl.style.display = "block";
+        btn.disabled = false; btn.textContent = `Pay ৳${selectedPkg.price} with bKash`;
+      }
+    };
   }
 
   function applyHomeBanner(s) {
