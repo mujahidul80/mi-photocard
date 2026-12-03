@@ -1,6 +1,6 @@
 (function () {
   // এখানে আপনার Google Apps Script Web App URL বসান:
-  const GAS_URL = "";
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbwrc2Bq8fsDtVjmEtk201BeWvBcHZUVJGOxWNlDhCQvCMtITqTumWQQzziWNLWoXG8/exec";
 
   const CACHE_KEY = "mi_saas_config_v3";
   const USER_KEY = "mi_saas_user_v3";
