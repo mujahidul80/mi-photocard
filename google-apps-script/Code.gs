@@ -15,16 +15,34 @@ const SHEET_USERS = "Users";
 const SHEET_ORDERS = "Orders";
 const SHEET_COUPONS = "Coupons";
 
+function normPhone(val) {
+  let s = String(val ?? "").trim();
+  if (/^1[3-9]\d{8}$/.test(s)) s = "0" + s;
+  return s;
+}
+
 function getBkashConfig() {
   const s = getSettingsMap();
   const props = PropertiesService.getScriptProperties();
   return {
     baseUrl: s.bkash_base_url || props.getProperty("BKASH_BASE_URL") || "https://tokenized.pay.bka.sh/v1.2.0-beta",
-    username: s.bkash_username || props.getProperty("BKASH_USERNAME") || "",
-    password: s.bkash_password || props.getProperty("BKASH_PASSWORD") || "",
-    appKey: s.bkash_app_key || props.getProperty("BKASH_APP_KEY") || "",
-    appSecret: s.bkash_app_secret || props.getProperty("BKASH_APP_SECRET") || "",
+    username: normPhone(s.bkash_username || props.getProperty("BKASH_USERNAME") || ""),
+    password: String(s.bkash_password || props.getProperty("BKASH_PASSWORD") || "").trim(),
+    appKey: String(s.bkash_app_key || props.getProperty("BKASH_APP_KEY") || "").trim(),
+    appSecret: String(s.bkash_app_secret || props.getProperty("BKASH_APP_SECRET") || "").trim(),
   };
+}
+
+function ensureUserColumns(uSheet) {
+  const lastCol = Math.max(1, uSheet.getLastColumn());
+  const headers = uSheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  ["email", "phone", "plan", "status", "expires_at", "session_token", "created_at"].forEach((col) => {
+    if (!headers.includes(col)) {
+      uSheet.getRange(1, headers.length + 1).setValue(col);
+      headers.push(col);
+    }
+  });
+  return headers;
 }
 
 function setupSheets() {
@@ -174,7 +192,7 @@ function checkCoupon(code, baseAmount) {
 function getBkashToken() {
   const cfg = getBkashConfig();
   if (!cfg.username || !cfg.password || !cfg.appKey || !cfg.appSecret) {
-    return { error: true, message: "bKash Script Properties সেট করা নেই।" };
+    return { error: true, message: "Google Sheet-এর Settings ট্যাবে bKash তথ্য (username, password, app_key, app_secret) সেট করা নেই।" };
   }
   const url = `${cfg.baseUrl}/tokenized/checkout/token/grant`;
   const resp = UrlFetchApp.fetch(url, {
@@ -185,14 +203,15 @@ function getBkashToken() {
     muteHttpExceptions: true,
   });
   const data = JSON.parse(resp.getContentText());
-  return data.id_token || { error: true, detail: data };
+  if (data && data.id_token) return data.id_token;
+  return { error: true, message: (data && (data.statusMessage || data.msg)) || JSON.stringify(data), detail: data };
 }
 
 function createBkashPayment(user, pkg, couponCode) {
   const cfg = getBkashConfig();
   const token = getBkashToken();
   if (!token || typeof token === "object") {
-    return { error: "bKash Token ব্যর্থ হয়েছে", detail: token };
+    return { error: (token && token.message) || "bKash Token ব্যর্থ হয়েছে", detail: token };
   }
 
   let finalAmount = parseFloat(pkg.price);
@@ -388,7 +407,7 @@ function doPost(e) {
   if (action === "register") {
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
+    const phone = normPhone(body.phone || "");
     const username = phone;
     const password = String(body.password || "").trim();
 
@@ -402,8 +421,10 @@ function doPost(e) {
       return jsonOut({ ok: false, error: "পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।" });
     }
 
+    const uSheet = ss.getSheetByName(SHEET_USERS);
+    const headers = ensureUserColumns(uSheet);
     const users = getRowsAsObjects(SHEET_USERS);
-    if (users.some((u) => String(u.phone).trim() === phone || u.username.toLowerCase() === phone.toLowerCase())) {
+    if (users.some((u) => normPhone(u.phone) === phone || normPhone(u.username) === phone)) {
       return jsonOut({ ok: false, error: "এই মোবাইল নম্বর দিয়ে আগে থেকেই অ্যাকাউন্ট আছে, লগইন করুন।" });
     }
 
@@ -412,9 +433,11 @@ function doPost(e) {
     const expiresAt = trialDays > 0 ? todayStr(trialDays) : "";
     const token = Utilities.getUuid();
 
-    ss.getSheetByName(SHEET_USERS).appendRow([
-      username, password, name, email, phone, plan, "active", expiresAt, token, todayStr(0),
-    ]);
+    const rowObj = {
+      username, password, name, email, phone, plan, status: "active",
+      expires_at: expiresAt, session_token: token, created_at: todayStr(0),
+    };
+    uSheet.appendRow(headers.map((h) => rowObj[h] ?? ""));
     SpreadsheetApp.flush();
 
     const siteName = settings.site_name || "Mi ফটোকার্ড";
@@ -439,23 +462,28 @@ function doPost(e) {
 
   // ২. লগইন + সেশন টোকেন ইস্যু (মোবাইল নম্বর দিয়ে)
   if (action === "login") {
-    const loginId = String(body.phone || body.username || "").trim().toLowerCase();
+    const loginId = normPhone(body.phone || body.username || "").toLowerCase();
     const pass = String(body.password || "").trim();
+    const uSheet = ss.getSheetByName(SHEET_USERS);
+    const headers = ensureUserColumns(uSheet);
     const users = getRowsAsObjects(SHEET_USERS);
-    const found = users.find((u) => (String(u.phone).trim().toLowerCase() === loginId || u.username.toLowerCase() === loginId) && u.password === pass);
+    const found = users.find((u) => (normPhone(u.phone).toLowerCase() === loginId || normPhone(u.username).toLowerCase() === loginId) && u.password === pass);
     if (!found) return jsonOut({ ok: false, error: "মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে।" });
     if (String(found.status).toLowerCase() === "blocked") {
       return jsonOut({ ok: false, error: "আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে।" });
     }
 
     const token = Utilities.getUuid();
-    ss.getSheetByName(SHEET_USERS).getRange(found._row, 9).setValue(token);
-    SpreadsheetApp.flush();
+    const tokCol = headers.indexOf("session_token") + 1;
+    if (tokCol > 0) {
+      uSheet.getRange(found._row, tokCol).setValue(token);
+      SpreadsheetApp.flush();
+    }
 
     return jsonOut({
       ok: true,
       user: {
-        username: found.username, name: found.name, email: found.email, phone: found.phone,
+        username: found.username, name: found.name, email: found.email, phone: normPhone(found.phone || found.username),
         plan: found.plan, status: found.status, expires_at: found.expires_at,
         session_token: token, is_active_sub: isSubscriptionActive(found),
       },
@@ -464,19 +492,19 @@ function doPost(e) {
 
   // ৩. সেশন ভেরিফিকেশন
   if (action === "verify_session") {
-    const uname = String(body.username || "").trim().toLowerCase();
+    const uname = normPhone(body.username || "").toLowerCase();
     const token = String(body.session_token || "").trim();
     const users = getRowsAsObjects(SHEET_USERS);
-    const found = users.find((u) => u.username.toLowerCase() === uname);
-    if (!found || !token || found.session_token !== token) {
+    const found = users.find((u) => normPhone(u.username).toLowerCase() === uname || normPhone(u.phone).toLowerCase() === uname);
+    if (!found || !token || String(found.session_token || "").trim() !== token) {
       return jsonOut({ ok: false, error: "Invalid session" });
     }
     return jsonOut({
       ok: true,
       user: {
-        username: found.username, name: found.name, email: found.email, phone: found.phone,
+        username: found.username, name: found.name, email: found.email, phone: normPhone(found.phone || found.username),
         plan: found.plan, status: found.status, expires_at: found.expires_at,
-        session_token: found.session_token, is_active_sub: isSubscriptionActive(found),
+        session_token: String(found.session_token || "").trim(), is_active_sub: isSubscriptionActive(found),
       },
     });
   }

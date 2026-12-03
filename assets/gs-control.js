@@ -597,8 +597,11 @@
         username: user.username,
         session_token: user.session_token,
       });
-      if (res.ok && res.user) setStoredUser(res.user);
-      else setStoredUser(null);
+      if (res.ok && res.user) {
+        setStoredUser(res.user);
+      } else if (res && res.error === "Invalid session") {
+        setStoredUser(null);
+      }
     } catch {}
   }
 
