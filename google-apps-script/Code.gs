@@ -384,24 +384,27 @@ function doPost(e) {
   const settings = getSettingsMap();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // ১. রেজিস্ট্রেশন + ওয়েলকাম ইমেইল
+  // ১. রেজিস্ট্রেশন + ওয়েলকাম ইমেইল (মোবাইল নম্বর ভিত্তিক)
   if (action === "register") {
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const phone = String(body.phone || "").trim();
-    const username = String(body.username || "").trim().toLowerCase();
+    const username = phone;
     const password = String(body.password || "").trim();
 
-    if (!name || !email || !email.includes("@") || !phone || !username || !password) {
-      return jsonOut({ ok: false, error: "নাম, সঠিক ইমেইল, মোবাইল, ইউজারনেম ও পাসওয়ার্ড দিন।" });
+    if (!name || !email || !email.includes("@") || !phone || !password) {
+      return jsonOut({ ok: false, error: "নাম, সঠিক ইমেইল, মোবাইল নম্বর ও পাসওয়ার্ড দিন।" });
+    }
+    if (!/^01[3-9]\d{8}$/.test(phone)) {
+      return jsonOut({ ok: false, error: "সঠিক ১১ ডিজিটের মোবাইল নম্বর (01XXXXXXXXX) দিন।" });
     }
     if (password.length < 4) {
       return jsonOut({ ok: false, error: "পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।" });
     }
 
     const users = getRowsAsObjects(SHEET_USERS);
-    if (users.some((u) => u.username.toLowerCase() === username)) {
-      return jsonOut({ ok: false, error: "এই ইউজারনেমটি আগে থেকেই আছে।" });
+    if (users.some((u) => String(u.phone).trim() === phone || u.username.toLowerCase() === phone.toLowerCase())) {
+      return jsonOut({ ok: false, error: "এই মোবাইল নম্বর দিয়ে আগে থেকেই অ্যাকাউন্ট আছে, লগইন করুন।" });
     }
 
     const trialDays = Number(settings.free_trial_days || 0);
@@ -420,7 +423,7 @@ function doPost(e) {
       `${siteName} — আপনার অ্যাকাউন্ট তৈরি হয়েছে!`,
       `আসসালামু আলাইকুম ${name},\n\n` +
         `${siteName}-এ রেজিস্ট্রেশন করার জন্য ধন্যবাদ!\n\n` +
-        `ইউজারনেম: ${username}\n` +
+        `মোবাইল নম্বর: ${phone}\n` +
         (trialDays > 0 ? `ফ্রি ট্রায়াল মেয়াদ: ${expiresAt} পর্যন্ত\n` : `অ্যাকাউন্ট স্ট্যাটাস: তৈরি হয়েছে (প্যাকেজ কিনে অ্যাক্টিভ করুন)\n`) +
         `\nধন্যবাদ!`
     );
@@ -434,13 +437,13 @@ function doPost(e) {
     });
   }
 
-  // ২. লগইন + সেশন টোকেন ইস্যু
+  // ২. লগইন + সেশন টোকেন ইস্যু (মোবাইল নম্বর দিয়ে)
   if (action === "login") {
-    const uname = String(body.username || "").trim().toLowerCase();
+    const loginId = String(body.phone || body.username || "").trim().toLowerCase();
     const pass = String(body.password || "").trim();
     const users = getRowsAsObjects(SHEET_USERS);
-    const found = users.find((u) => u.username.toLowerCase() === uname && u.password === pass);
-    if (!found) return jsonOut({ ok: false, error: "ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে।" });
+    const found = users.find((u) => (String(u.phone).trim().toLowerCase() === loginId || u.username.toLowerCase() === loginId) && u.password === pass);
+    if (!found) return jsonOut({ ok: false, error: "মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে।" });
     if (String(found.status).toLowerCase() === "blocked") {
       return jsonOut({ ok: false, error: "আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে।" });
     }

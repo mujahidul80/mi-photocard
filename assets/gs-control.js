@@ -266,9 +266,9 @@
         <div class="mi-err" id="mi-auth-err" style="display:none;"></div>
 
         <div id="pane-login">
-          <label class="mi-label">ইউজারনেম</label>
-          <input class="mi-input" id="l-user" placeholder="আপনার ইউজারনেম" />
-          <label class="mi-label">পাসওয়ার্ড</label>
+          <label class="mi-label">মোবাইল নম্বর *</label>
+          <input class="mi-input" id="l-phone" type="tel" maxlength="11" placeholder="01XXXXXXXXX" />
+          <label class="mi-label">পাসওয়ার্ড *</label>
           <input class="mi-input" id="l-pass" type="password" placeholder="••••••" />
           <button class="mi-btn mi-btn-primary" id="btn-login" style="width:100%;">লগইন করুন</button>
         </div>
@@ -276,12 +276,10 @@
         <div id="pane-reg" style="display:none;">
           <label class="mi-label">আপনার নাম *</label>
           <input class="mi-input" id="r-name" placeholder="যেমন: রাকিব হাসান" />
+          <label class="mi-label">মোবাইল নম্বর (লগইনের জন্য) *</label>
+          <input class="mi-input" id="r-phone" type="tel" maxlength="11" placeholder="01XXXXXXXXX" />
           <label class="mi-label">ইমেইল / Gmail *</label>
           <input class="mi-input" id="r-email" type="email" placeholder="example@gmail.com" />
-          <label class="mi-label">মোবাইল নম্বর *</label>
-          <input class="mi-input" id="r-phone" placeholder="01XXXXXXXXX" />
-          <label class="mi-label">ইউজারনেম (ইংরেজিতে) *</label>
-          <input class="mi-input" id="r-user" placeholder="rakib123" />
           <label class="mi-label">পাসওয়ার্ড *</label>
           <input class="mi-input" id="r-pass" type="password" placeholder="কমপক্ষে ৪ অক্ষর" />
           <button class="mi-btn mi-btn-primary" id="btn-reg" style="width:100%;">অ্যাকাউন্ট তৈরি করুন</button>
@@ -312,7 +310,7 @@
       try {
         const res = await postGas({
           action: "login",
-          username: ov.querySelector("#l-user").value,
+          phone: ov.querySelector("#l-phone").value,
           password: ov.querySelector("#l-pass").value,
         });
         if (!res.ok) throw new Error(res.error || "লগইন ব্যর্থ হয়েছে");
@@ -338,7 +336,6 @@
           name: ov.querySelector("#r-name").value,
           email: ov.querySelector("#r-email").value,
           phone: ov.querySelector("#r-phone").value,
-          username: ov.querySelector("#r-user").value,
           password: ov.querySelector("#r-pass").value,
         });
         if (!res.ok) throw new Error(res.error || "রেজিস্ট্রেশন ব্যর্থ হয়েছে");
@@ -374,7 +371,7 @@
 
         <div class="mi-profile-banner">
           <div>
-            <div style="font-size:12px;opacity:0.85;">ইউজারনেম: @${esc(user.username)}</div>
+            <div style="font-size:12px;opacity:0.85;">মোবাইল: ${esc(user.phone || user.username)}</div>
             <div style="font-size:18px;font-weight:800;margin-top:2px;">${esc(user.name || user.username)}</div>
           </div>
           <div style="text-align:right;">
