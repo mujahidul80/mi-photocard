@@ -34,6 +34,7 @@
         from { opacity: 0; transform: translateY(10px) scale(0.97); }
         to { opacity: 1; transform: translateY(0) scale(1); }
       }
+      #mi-home-promo { display: none; }
       #mi-notice-bar {
         background: linear-gradient(90deg, #4338ca, #4f46e5, #6366f1);
         color: #fff; font-size: 13px; font-weight: 600;
@@ -649,12 +650,12 @@
     const subEl = document.getElementById("mi-home-promo-sub");
     const wrapEl = document.getElementById("mi-home-promo");
     if (wrapEl) {
-      if (String(s.home_banner_show).toUpperCase() === "FALSE") {
-        wrapEl.style.display = "none";
+      if (String(s.home_banner_show).toUpperCase() === "TRUE" && s.home_banner_title) {
+        wrapEl.style.display = "block";
+        if (titleEl) titleEl.textContent = s.home_banner_title;
+        if (subEl) subEl.textContent = s.home_banner_sub ? " " + s.home_banner_sub : "";
       } else {
-        wrapEl.style.display = "";
-        if (titleEl && s.home_banner_title) titleEl.textContent = s.home_banner_title;
-        if (subEl && s.home_banner_sub !== undefined && s.home_banner_sub !== "") subEl.textContent = " " + s.home_banner_sub;
+        wrapEl.style.display = "none";
       }
     }
   }
