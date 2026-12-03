@@ -57,15 +57,15 @@ function setupSheets() {
     return sh;
   };
 
-  ensure(SHEET_SETTINGS, ["key", "value"], [
+  const settingsDefaults = [
     ["site_name", "Mi ফটোকার্ড"],
     ["site_url", "http://localhost/Clone/"],
     ["whatsapp", "8801571432927"],
     ["notice_text", "স্বাগতম Mi ফটোকার্ডে! আপনার পছন্দের প্যাকেজ নিয়ে আনলিমিটেড ফটোকার্ড তৈরি করুন।"],
     ["notice_show", "TRUE"],
-    ["home_banner_show", "TRUE"],
-    ["home_banner_title", "৩ ডিসেম্বর পর্যন্ত সম্পূর্ণ ফ্রি ব্যবহার করুন"],
-    ["home_banner_sub", "· এরপর নিরবচ্ছিন্ন ব্যবহারের জন্য পছন্দের প্যাকেজে আপগ্রেড করুন"],
+    ["home_banner_show", "FALSE"],
+    ["home_banner_title", "বিশেষ অফার! এখনই আপনার পছন্দের প্যাকেজ নিন"],
+    ["home_banner_sub", "· প্রিমিয়াম টেমপ্লেট ও আনলিমিটেড HD ডাউনলোড"],
     ["maintenance", "FALSE"],
     ["require_login", "TRUE"],
     ["free_trial_days", "0"],
@@ -74,7 +74,13 @@ function setupSheets() {
     ["bkash_password", ""],
     ["bkash_app_key", ""],
     ["bkash_app_secret", ""],
-  ]);
+  ];
+
+  const sSheet = ensure(SHEET_SETTINGS, ["key", "value"], settingsDefaults);
+  const existingKeys = sSheet.getDataRange().getValues().slice(1).map((r) => String(r[0] || "").trim());
+  settingsDefaults.forEach(([k, v]) => {
+    if (!existingKeys.includes(k)) sSheet.appendRow([k, v]);
+  });
 
   ensure(SHEET_PACKAGES, ["id", "name", "price", "duration_days", "badge", "features", "active"], [
     ["monthly", "মাসিক প্রো", "199", "30", "জনপ্রিয়", "সব প্রিমিয়াম টেমপ্লেট|ওয়াটারমার্ক মুক্ত|হাই-রেজোলিউশন ডাউনলোড", "TRUE"],
