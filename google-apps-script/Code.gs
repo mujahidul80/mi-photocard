@@ -89,7 +89,7 @@ function setupSheets() {
   ]);
 
   ensure(SHEET_USERS, ["username", "password", "name", "email", "phone", "plan", "status", "expires_at", "session_token", "created_at"], [
-    ["demo", "123456", "ডেমো ইউজার", "", "01571432927", "yearly", "active", "2027-12-31", "", "2026-01-01"],
+    ["demo", "123456", "ডেমো ইউজার", "", "01000000000", "yearly", "active", "2027-12-31", "", "2026-01-01"],
   ]);
 
   ensure(SHEET_ORDERS, ["created_at", "invoice_number", "username", "name", "email", "phone", "package_id", "package_name", "amount", "status", "trx_id"], []);
@@ -546,7 +546,13 @@ function doPost(e) {
     const uSheet = ss.getSheetByName(SHEET_USERS);
     const headers = ensureUserColumns(uSheet);
     const users = getRowsAsObjects(SHEET_USERS);
-    const found = users.find((u) => (normPhone(u.phone).toLowerCase() === loginId || normPhone(u.username).toLowerCase() === loginId) && u.password === pass);
+    const found = users.find((u) => {
+      const matchPass = String(u.password) === pass;
+      if (!matchPass) return false;
+      const uName = normPhone(u.username).toLowerCase();
+      const uPhone = normPhone(u.phone).toLowerCase();
+      return uName === loginId || (uName !== "demo" && uPhone === loginId);
+    });
     if (!found) return jsonOut({ ok: false, error: "মোবাইল নম্বর বা পাসওয়ার্ড ভুল হয়েছে।" });
     if (String(found.status).toLowerCase() === "blocked") {
       return jsonOut({ ok: false, error: "আপনার অ্যাকাউন্টটি ব্লক করা হয়েছে।" });
@@ -574,7 +580,11 @@ function doPost(e) {
     const uname = normPhone(body.username || body.phone || "").toLowerCase();
     const token = String(body.session_token || "").trim();
     const users = getRowsAsObjects(SHEET_USERS);
-    const found = users.find((u) => normPhone(u.username).toLowerCase() === uname || normPhone(u.phone).toLowerCase() === uname);
+    let found = token ? users.find((u) => String(u.session_token || "").trim() === token) : null;
+    if (!found) {
+      found = users.find((u) => normPhone(u.username).toLowerCase() === uname) ||
+              users.find((u) => String(u.username).toLowerCase() !== "demo" && normPhone(u.phone).toLowerCase() === uname);
+    }
     if (!found) {
       return jsonOut({ ok: false, blocked: true, error: "User not found" });
     }
