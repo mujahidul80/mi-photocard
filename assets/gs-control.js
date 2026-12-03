@@ -221,14 +221,25 @@
     if (oldGate) oldGate.remove();
 
     const user = getStoredUser();
-    if (String(s.require_login).toUpperCase() === "TRUE") {
-      if (!user) showAuthModal();
-      else if (!user.is_active_sub) showPackageModal(true);
-    }
     renderFloatBar();
   }
 
-  function showAuthModal() {
+  window.__miCanDownload = function () {
+    const s = liveConfig.settings || {};
+    if (!GAS_URL || String(s.require_login).toUpperCase() !== "TRUE") return true;
+    const user = getStoredUser();
+    if (!user) {
+      showAuthModal("ডাউনলোড করতে লগইন বা ফ্রি রেজিস্ট্রেশন করুন।");
+      return false;
+    }
+    if (!user.is_active_sub) {
+      showPackageModal(false, "কার্ড ডাউনলোড করতে একটি অ্যাক্টিভ প্যাকেজ বা ট্রায়াল প্রয়োজন।");
+      return false;
+    }
+    return true;
+  };
+
+  function showAuthModal(infoMsg) {
     if (document.getElementById("mi-auth-overlay")) return;
     const siteName = (liveConfig.settings && liveConfig.settings.site_name) || "Mi ফটোকার্ড";
     const ov = document.createElement("div");
@@ -236,13 +247,17 @@
     ov.className = "mi-overlay";
     ov.innerHTML = `
       <div class="mi-card">
-        <div class="mi-brand-top">
-          <span class="mi-logo-badge">Mi</span>
-          <div>
-            <div style="font-weight:800;font-size:17px;">${esc(siteName)}</div>
-            <div style="font-size:12px;color:#64748b;">প্রফেশনাল নিউজ ফটোকার্ড প্ল্যাটফর্ম</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div class="mi-brand-top">
+            <span class="mi-logo-badge">Mi</span>
+            <div>
+              <div style="font-weight:800;font-size:17px;">${esc(siteName)}</div>
+              <div style="font-size:12px;color:#64748b;">প্রফেশনাল নিউজ ফটোকার্ড প্ল্যাটফর্ম</div>
+            </div>
           </div>
+          <button class="mi-btn mi-btn-secondary" id="mi-auth-close" style="padding:5px 10px;font-size:12px;">✕</button>
         </div>
+        ${infoMsg ? `<div class="mi-ok" style="background:#eef2ff;border-color:#c7d2fe;color:#4338ca;">${esc(infoMsg)}</div>` : ""}
 
         <div class="mi-tabs">
           <button class="mi-tab active" id="tab-login">লগইন</button>
@@ -276,6 +291,7 @@
     document.body.appendChild(ov);
 
     const errEl = ov.querySelector("#mi-auth-err");
+    ov.querySelector("#mi-auth-close").onclick = () => ov.remove();
     const tLogin = ov.querySelector("#tab-login");
     const tReg = ov.querySelector("#tab-reg");
     const pLogin = ov.querySelector("#pane-login");
@@ -302,7 +318,10 @@
         if (!res.ok) throw new Error(res.error || "লগইন ব্যর্থ হয়েছে");
         setStoredUser(res.user);
         ov.remove();
-        applySettings(liveConfig);
+        renderFloatBar();
+        if (!res.user.is_active_sub) {
+          showPackageModal(false, "স্বাগতম! ডাউনলোড করতে নিচের যেকোনো একটি প্যাকেজ বেছে নিন।");
+        }
       } catch (e) {
         errEl.textContent = e.message; errEl.style.display = "block";
       } finally {
@@ -325,7 +344,10 @@
         if (!res.ok) throw new Error(res.error || "রেজিস্ট্রেশন ব্যর্থ হয়েছে");
         setStoredUser(res.user);
         ov.remove();
-        applySettings(liveConfig);
+        renderFloatBar();
+        if (!res.user.is_active_sub) {
+          showPackageModal(false, "স্বাগতম! ডাউনলোড করতে নিচের যেকোনো একটি প্যাকেজ বেছে নিন।");
+        }
       } catch (e) {
         errEl.textContent = e.message; errEl.style.display = "block";
       } finally {
@@ -423,7 +445,7 @@
     };
   }
 
-  function showPackageModal(isLocked) {
+  function showPackageModal(isLocked, infoMsg) {
     const old = document.getElementById("mi-pkg-overlay");
     if (old) old.remove();
 
@@ -439,7 +461,7 @@
           <div>
             <h2 style="margin:0;">প্যাকেজ নির্বাচন করুন</h2>
             <p style="margin:4px 0 0;font-size:13px;color:#64748b;">
-              bKash পেমেন্টের সাথে সাথেই অটোমেটিক আপনার অ্যাকাউন্ট অ্যাক্টিভ হয়ে যাবে ও ইমেইল পাবেন।
+              ${esc(infoMsg || "bKash পেমেন্টের সাথে সাথেই অটোমেটিক আপনার অ্যাকাউন্ট অ্যাক্টিভ হয়ে যাবে ও ইমেইল পাবেন।")}
             </p>
           </div>
           <div style="display:flex;gap:8px;">
