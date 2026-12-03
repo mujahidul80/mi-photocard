@@ -63,6 +63,9 @@ function setupSheets() {
     ["whatsapp", "8801571432927"],
     ["notice_text", "স্বাগতম Mi ফটোকার্ডে! আপনার পছন্দের প্যাকেজ নিয়ে আনলিমিটেড ফটোকার্ড তৈরি করুন।"],
     ["notice_show", "TRUE"],
+    ["home_banner_show", "TRUE"],
+    ["home_banner_title", "৩ ডিসেম্বর পর্যন্ত সম্পূর্ণ ফ্রি ব্যবহার করুন"],
+    ["home_banner_sub", "· এরপর নিরবচ্ছিন্ন ব্যবহারের জন্য পছন্দের প্যাকেজে আপগ্রেড করুন"],
     ["maintenance", "FALSE"],
     ["require_login", "TRUE"],
     ["free_trial_days", "0"],
@@ -380,6 +383,9 @@ function doGet(e) {
       whatsapp: settings.whatsapp || "8801571432927",
       notice_text: settings.notice_text || "",
       notice_show: settings.notice_show || "FALSE",
+      home_banner_show: settings.home_banner_show || "TRUE",
+      home_banner_title: settings.home_banner_title || "",
+      home_banner_sub: settings.home_banner_sub || "",
       maintenance: settings.maintenance || "FALSE",
       require_login: settings.require_login || "FALSE",
       free_trial_days: settings.free_trial_days || "0",
@@ -492,19 +498,23 @@ function doPost(e) {
 
   // ৩. সেশন ভেরিফিকেশন
   if (action === "verify_session") {
-    const uname = normPhone(body.username || "").toLowerCase();
+    const uname = normPhone(body.username || body.phone || "").toLowerCase();
     const token = String(body.session_token || "").trim();
     const users = getRowsAsObjects(SHEET_USERS);
     const found = users.find((u) => normPhone(u.username).toLowerCase() === uname || normPhone(u.phone).toLowerCase() === uname);
-    if (!found || !token || String(found.session_token || "").trim() !== token) {
-      return jsonOut({ ok: false, error: "Invalid session" });
+    if (!found) {
+      return jsonOut({ ok: false, blocked: true, error: "User not found" });
     }
+    if (String(found.status).toLowerCase() === "blocked") {
+      return jsonOut({ ok: false, blocked: true, error: "Account blocked" });
+    }
+    const savedToken = String(found.session_token || "").trim();
     return jsonOut({
       ok: true,
       user: {
         username: found.username, name: found.name, email: found.email, phone: normPhone(found.phone || found.username),
         plan: found.plan, status: found.status, expires_at: found.expires_at,
-        session_token: String(found.session_token || "").trim(), is_active_sub: isSubscriptionActive(found),
+        session_token: savedToken || token, is_active_sub: isSubscriptionActive(found),
       },
     });
   }

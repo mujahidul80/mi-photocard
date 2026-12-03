@@ -201,6 +201,8 @@
       });
     }
 
+    applyHomeBanner(s);
+
     const oldMaint = document.getElementById("mi-maint-overlay");
     if (oldMaint) oldMaint.remove();
     if (String(s.maintenance).toUpperCase() === "TRUE") {
@@ -588,28 +590,52 @@
     }
   }
 
+  function applyHomeBanner(s) {
+    if (!s) return;
+    const titleEl = document.getElementById("mi-home-promo-title");
+    const subEl = document.getElementById("mi-home-promo-sub");
+    const wrapEl = document.getElementById("mi-home-promo");
+    if (wrapEl) {
+      if (String(s.home_banner_show).toUpperCase() === "FALSE") {
+        wrapEl.style.display = "none";
+      } else {
+        wrapEl.style.display = "";
+        if (titleEl && s.home_banner_title) titleEl.textContent = s.home_banner_title;
+        if (subEl && s.home_banner_sub !== undefined && s.home_banner_sub !== "") subEl.textContent = " " + s.home_banner_sub;
+      }
+    }
+  }
+
   async function verifySessionIfAny() {
     const user = getStoredUser();
-    if (!user || !user.username || !user.session_token || !GAS_URL) return;
+    if (!user || (!user.username && !user.phone) || !GAS_URL) return;
     try {
       const res = await postGas({
         action: "verify_session",
-        username: user.username,
-        session_token: user.session_token,
+        username: user.username || user.phone,
+        phone: user.phone || user.username,
+        session_token: user.session_token || "",
       });
-      if (res.ok && res.user) {
+      if (res && res.ok && res.user) {
         setStoredUser(res.user);
-      } else if (res && res.error === "Invalid session") {
+        renderFloatBar();
+      } else if (res && res.blocked) {
         setStoredUser(null);
+        renderFloatBar();
       }
     } catch {}
   }
 
   async function init() {
     injectStyles();
+    renderFloatBar();
     if (!GAS_URL) return;
 
-    await verifySessionIfAny();
+    const obs = new MutationObserver(() => {
+      if (liveConfig && liveConfig.settings) applyHomeBanner(liveConfig.settings);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+
     if (location.search.includes("payment=success")) {
       history.replaceState(null, "", location.pathname);
     }
@@ -618,6 +644,8 @@
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
       if (cached) applySettings(cached);
     } catch {}
+
+    verifySessionIfAny();
 
     try {
       const resp = await fetch(`${GAS_URL}?action=config`);
