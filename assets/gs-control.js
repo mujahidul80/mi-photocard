@@ -722,17 +722,21 @@
 
   function applyHomeBanner(s) {
     if (!s) return;
-    const titleEl = document.getElementById("mi-home-promo-title");
-    const subEl = document.getElementById("mi-home-promo-sub");
     const wrapEl = document.getElementById("mi-home-promo");
-    if (wrapEl) {
-      if (String(s.home_banner_show).toUpperCase() === "TRUE" && s.home_banner_title) {
-        wrapEl.style.display = "block";
-        if (titleEl) titleEl.textContent = s.home_banner_title;
-        if (subEl) subEl.textContent = s.home_banner_sub ? " " + s.home_banner_sub : "";
-      } else {
-        wrapEl.style.display = "none";
-      }
+    if (!wrapEl) return;
+    const show = String(s.home_banner_show).toUpperCase() === "TRUE" && Boolean(s.home_banner_title);
+    const key = `${show}|${s.home_banner_title || ""}|${s.home_banner_sub || ""}`;
+    if (wrapEl.dataset.miBannerKey === key) return;
+    wrapEl.dataset.miBannerKey = key;
+
+    if (show) {
+      wrapEl.style.display = "block";
+      const titleEl = document.getElementById("mi-home-promo-title");
+      const subEl = document.getElementById("mi-home-promo-sub");
+      if (titleEl) titleEl.textContent = s.home_banner_title;
+      if (subEl) subEl.textContent = s.home_banner_sub ? " " + s.home_banner_sub : "";
+    } else {
+      wrapEl.style.display = "none";
     }
   }
 
@@ -761,16 +765,23 @@
     renderFloatBar();
     if (!GAS_URL) return;
 
+    let rafScheduled = false;
     const obs = new MutationObserver(() => {
-      if (!document.getElementById("mi-hdr-profile") && !document.getElementById("mi-hdr-login")) {
-        renderFloatBar();
-      }
-      if (liveConfig && liveConfig.settings) {
-        applyHomeBanner(liveConfig.settings);
-        applyHomePackages(liveConfig);
-      }
+      if (rafScheduled) return;
+      rafScheduled = true;
+      requestAnimationFrame(() => {
+        rafScheduled = false;
+        if (!document.getElementById("mi-hdr-profile") && !document.getElementById("mi-hdr-login")) {
+          renderFloatBar();
+        }
+        if (liveConfig && liveConfig.settings) {
+          applyHomeBanner(liveConfig.settings);
+          applyHomePackages(liveConfig);
+        }
+      });
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    const rootEl = document.getElementById("root") || document.body;
+    obs.observe(rootEl, { childList: true, subtree: true });
 
     const payParam = new URLSearchParams(location.search).get("payment");
     if (payParam) {
@@ -791,16 +802,18 @@
       if (cached) applySettings(cached);
     } catch {}
 
-    verifySessionIfAny();
-
-    try {
-      const resp = await fetch(`${GAS_URL}?action=config`);
-      const data = await resp.json();
-      if (data && data.ok) {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-        applySettings(data);
-      }
-    } catch {}
+    Promise.all([
+      verifySessionIfAny(),
+      fetch(`${GAS_URL}?action=config&t=${Date.now()}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && data.ok) {
+            localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+            applySettings(data);
+          }
+        })
+        .catch(() => {}),
+    ]);
   }
 
   if (document.readyState === "loading") {
