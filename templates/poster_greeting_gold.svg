@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <linearGradient id="rgBg" x1="0" y1="0" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="rgGold" x1="0" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#rgBg)"/>
+  <rect x="32" y="32" width="1016" height="1016" rx="28" stroke="url(#rgGold)" stroke-width="5"/>
+  <rect x="76" y="76" width="928" height="600" rx="24" fill="#020617" stroke="url(#rgGold)" stroke-width="4"/>
+  <text x="540" y="1010" text-anchor="middle" fill="#fde047" font-family="'Hind Siliguri','Noto Sans Bengali',sans-serif" font-size="25" font-weight="700">✦ শুভেচ্ছা ও ভালোবাসা ✦</text>
+</svg>

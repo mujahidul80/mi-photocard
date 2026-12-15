@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <linearGradient id="fbBg" x1="0" y1="0" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#fbBg)"/>
+  <circle cx="920" cy="140" r="220" fill="#f42a41" opacity="0.25"/>
+  <circle cx="150" cy="940" r="190" fill="#fde047" opacity="0.1"/>
+  <rect x="36" y="36" width="1008" height="1008" rx="34" stroke="#fde047" stroke-width="4" opacity="0.7"/>
+  <rect x="76" y="76" width="928" height="610" rx="28" fill="#011a14" stroke="#facc15" stroke-width="5"/>
+  <text x="540" y="1015" text-anchor="middle" fill="#a7f3d0" font-family="'Hind Siliguri','Noto Sans Bengali',sans-serif" font-size="26" font-weight="700">✦ বিজয় উল্লাস '৭১ · সবার মাঝে ছড়িয়ে দিন ✦</text>
+</svg>
