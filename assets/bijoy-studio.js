@@ -44,7 +44,7 @@
     ]);
   }
 
-  function initBijoyStudioEngine() {
+  function initBijoyStudioEngine(initialIndex) {
 
     // =========================================================================
     // 1. 32 DISTINCT VICTORY DAY TEMPLATES (16 Classic + 16 Category-Wise)
@@ -2186,6 +2186,10 @@ let userCustomLogo = null;
     }
 
     function backToTemplates() {
+      if (typeof window.__miBackToTemplates === 'function') {
+        window.__miBackToTemplates();
+        return;
+      }
       const root = document.getElementById('bijoy-studio-root');
       if (root) root.setAttribute('data-view', 'gallery');
       switchTab('templates');
@@ -2524,16 +2528,20 @@ let userCustomLogo = null;
     });
 
     buildTemplateGallery();
-    syncControlsWithState();
-    renderPoster();
-    backToTemplates();
+    if (typeof initialIndex === 'number' && !isNaN(initialIndex) && initialIndex >= 0 && initialIndex < TEMPLATES.length) {
+      selectTemplate(initialIndex);
+    } else {
+      syncControlsWithState();
+      renderPoster();
+      backToTemplates();
+    }
     window.addEventListener('resize', fitPosterToStage);
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
       window.lucide.createIcons();
     }
   }
 
-  window.mountMiBijoyStudio = async function(container) {
+  window.mountMiBijoyStudio = async function(container, initialIndex) {
     if (!container) return;
     if (!document.getElementById('bijoy-studio-css')) {
       const st = document.createElement('style');
@@ -2541,8 +2549,9 @@ let userCustomLogo = null;
       st.textContent = BIJOY_CSS;
       document.head.appendChild(st);
     }
-    container.innerHTML = `<div id="bijoy-studio-root" data-view="gallery">${BIJOY_HTML}</div>`;
+    const mode = (typeof initialIndex === 'number' && !isNaN(initialIndex)) ? 'editor' : 'gallery';
+    container.innerHTML = `<div id="bijoy-studio-root" data-view="${mode}">${BIJOY_HTML}</div>`;
     await ensureDependencies();
-    initBijoyStudioEngine();
+    initBijoyStudioEngine(initialIndex);
   };
 })();
