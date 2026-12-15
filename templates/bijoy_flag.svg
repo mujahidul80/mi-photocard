@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <linearGradient id="bgFlag" x1="0" y1="0" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#006a4e"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="0" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bgFlag)"/>
+  <circle cx="980" cy="110" r="190" fill="#f42a41" opacity="0.22"/>
+  <circle cx="110" cy="140" r="120" fill="#f42a41" opacity="0.16"/>
+  <rect x="28" y="28" width="1024" height="1024" rx="28" stroke="url(#goldLine)" stroke-width="5" opacity="0.85"/>
+  <rect x="70" y="70" width="940" height="580" rx="22" fill="#011c15" stroke="#34d399" stroke-width="4"/>
+  <rect x="64" y="968" width="952" height="72" rx="16" fill="#064e3b" stroke="#f42a41" stroke-width="3"/>
+  <circle cx="110" cy="1004" r="16" fill="#f42a41"/>
+  <text x="145" y="1012" fill="#fde047" font-family="'Hind Siliguri','Noto Sans Bengali',sans-serif" font-size="28" font-weight="700">১৬ ডিসেম্বর · মহান বিজয় দিবস</text>
+  <text x="1000" y="1012" text-anchor="end" fill="#ffffff" font-family="'Hind Siliguri',sans-serif" font-size="24" font-weight="600">www.miphotocard.com</text>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <linearGradient id="bgCrim" x1="0" y1="0" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7f1d1d"/>
+      <stop offset="50%" stop-color="#450a0a"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bgCrim)"/>
+  <circle cx="540" cy="360" r="340" fill="#f42a41" opacity="0.18"/>
+  <rect x="65" y="75" width="950" height="575" rx="20" fill="#0f172a" stroke="#fde047" stroke-width="5"/>
+  <rect x="0" y="975" width="1080" height="105" fill="#006a4e"/>
+  <rect x="0" y="975" width="1080" height="6" fill="#fde047"/>
+  <text x="70" y="1038" fill="#ffffff" font-family="'Hind Siliguri','Noto Sans Bengali',sans-serif" font-size="30" font-weight="800">বিজয় '৭১ · ১৬ ডিসেম্বর</text>
+  <text x="1010" y="1038" text-anchor="end" fill="#fde047" font-family="'Hind Siliguri',sans-serif" font-size="24" font-weight="700">www.miphotocard.com</text>
+</svg>
