@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs><mask id="m"><rect width="1080" height="1080" fill="#fff"/><circle cx="540" cy="378" r="184" fill="#000"/></mask></defs>
+  <g mask="url(#m)">
+    <rect width="1080" height="1080" fill="#fbe7a1"/>
+    <circle cx="540.0" cy="838.0" r="216.0" fill="#e11d3a"/><polygon points="353.7,924.4 395.82,924.4 471.96,717.04" fill="#0b4a36"/><polygon points="408.78,924.4 450.9,924.4 494.64,678.16" fill="#0b4a36"/><polygon points="463.86,924.4 505.98,924.4 517.32,639.28" fill="#0b4a36"/><polygon points="518.94,924.4 561.06,924.4 540.0,600.4" fill="#0b4a36"/><polygon points="574.02,924.4 616.1400000000001,924.4 562.68,639.28" fill="#0b4a36"/><polygon points="629.0999999999999,924.4 671.22,924.4 585.36,678.16" fill="#0b4a36"/><polygon points="684.1800000000001,924.4 726.3,924.4 608.04,717.04" fill="#0b4a36"/><rect x="313.20000000000005" y="914.68" width="453.59999999999997" height="9.719999999999999" fill="#0b4a36"/>
+    <rect x="498.0" y="84" width="84" height="50.4" fill="#006a4e"/><circle cx="535.8" cy="109.2" r="15.12" fill="#f42a41"/><text x="540.0" y="174.4" text-anchor="middle" fill="#14281f" font-family="'Hind Siliguri',sans-serif" font-size="32" font-weight="600">বিজয় দিবস ২০২৬</text><rect x="84" y="948.4" width="912" height="3" fill="#14281f"/>
+  </g>
+  <circle cx="540" cy="378" r="184" stroke="#e11d3a" stroke-width="10"/>
+</svg>
