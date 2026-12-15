@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <mask id="m4"><rect width="1080" height="1080" fill="#fff"/><circle cx="540" cy="360" r="184" fill="#000"/></mask>
+  </defs>
+  <g mask="url(#m4)">
+    <rect width="1080" height="1080" fill="#fbe7a1"/>
+    <rect x="498" y="64" width="84" height="50" fill="#006a4e"/>
+    <circle cx="536" cy="89" r="15" fill="#f42a41"/>
+    <text x="540" y="152" text-anchor="middle" fill="#14281f" font-family="'Hind Siliguri',sans-serif" font-size="30" font-weight="700">বিজয় দিবস ২০২৬</text>
+    <circle cx="540" cy="855" r="190" fill="#e11d3a" opacity="0.22"/>
+    <g fill="#0b4a36" opacity="0.22">
+      <polygon points="510,940 570,940 540,660"/>
+      <polygon points="465,940 515,940 540,695"/>
+      <polygon points="565,940 615,940 540,695"/>
+      <polygon points="420,940 468,940 540,730"/>
+      <polygon points="612,940 660,940 540,730"/>
+      <rect x="360" y="932" width="360" height="10"/>
+    </g>
+    <rect x="84" y="942" width="912" height="3" fill="#14281f" opacity="0.25"/>
+  </g>
+  <circle cx="540" cy="360" r="184" stroke="#e11d3a" stroke-width="10"/>
+</svg>

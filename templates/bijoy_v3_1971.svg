@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" fill="none">
+  <defs>
+    <mask id="m3"><rect width="1080" height="1080" fill="#fff"/><circle cx="812" cy="268" r="184" fill="#000"/></mask>
+  </defs>
+  <g mask="url(#m3)">
+    <rect width="1080" height="1080" fill="#1b1b1b"/>
+    <rect x="84" y="84" width="84" height="50" fill="#006a4e"/>
+    <circle cx="122" cy="109" r="15" fill="#f42a41"/>
+    <text x="190" y="120" fill="#f2eee3" font-family="'Hind Siliguri',sans-serif" font-size="32" font-weight="700">বিজয় দিবস ২০২৬</text>
+    <text x="84" y="365" fill="#0b4a36" font-family="'Noto Serif Bengali','Hind Siliguri',serif" font-size="220" font-weight="800">১৯৭১</text>
+    <rect x="84" y="395" width="140" height="12" fill="#e11d3a"/>
+    <rect x="84" y="940" width="912" height="3" fill="#f2eee3" opacity="0.22"/>
+    <circle cx="982" cy="996" r="14" fill="#e11d3a"/>
+  </g>
+  <circle cx="812" cy="268" r="184" stroke="#e11d3a" stroke-width="10"/>
+</svg>
