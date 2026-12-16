@@ -1240,6 +1240,173 @@
 
 
 
+
+  function buildSvgLayers(tpl) {
+    const c1 = tpl.bgColor1 || '#ecfdf5';
+    const c2 = tpl.bgColor2 || '#a7f3d0';
+    const isRadial = ['typo-16', 'shapla-watercolor', 'heart-frame'].includes(tpl.layoutType);
+    const isDiag = tpl.layoutType === 'diagonal-spotlight';
+    const memorialMain = tpl.isDark ? 'rgba(255,251,235,0.92)' : '#ffffff';
+    const memorialShadow = tpl.isDark ? 'rgba(245,158,11,0.5)' : '#cbd5e1';
+
+    let bgDef = isRadial
+      ? `<radialGradient id="bgG" cx="50%" cy="52%" r="68%"><stop offset="24%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></radialGradient>`
+      : `<linearGradient id="bgG" x1="0%" y1="0%" x2="25%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient>`;
+
+    let bgFill = isDiag
+      ? `<rect width="1200" height="1200" fill="${c1}"/><polygon points="1200,0 1200,1200 0,1200" fill="${c2}"/>`
+      : `<rect width="1200" height="1200" fill="url(#bgG)"/>`;
+
+    let rays = '';
+    if (tpl.showBgRays !== false) {
+      const rayCol = tpl.isDark ? '#fde68a' : '#006A4E';
+      const glowCol = tpl.isDark ? '#fde68a' : '#ffffff';
+      rays = `
+        <radialGradient id="scG" cx="50%" cy="65%" r="55%"><stop offset="0%" stop-color="${glowCol}" stop-opacity="${tpl.isDark ? 0.2 : 0.6}"/><stop offset="100%" stop-color="${glowCol}" stop-opacity="0"/></radialGradient>
+        <circle cx="600" cy="780" r="620" fill="url(#scG)"/>
+        <g opacity="${tpl.isDark ? 0.08 : 0.13}" fill="${rayCol}">
+          <polygon points="600,740 240,0 420,0"/>
+          <polygon points="600,740 780,0 960,0"/>
+          <polygon points="600,740 0,420 0,620"/>
+          <polygon points="600,740 1200,420 1200,620"/>
+        </g>`;
+    }
+
+    let decor = '';
+    const lt = String(tpl.layoutType || '');
+    if (lt === 'neo-emerald-night') {
+      decor += `<circle cx="1020" cy="640" r="320" fill="#F42A41" opacity="0.92"/>
+        <g transform="translate(390,620) scale(5.4)"><path d="${MAPPATH}" fill="#0c8f68" stroke="rgba(255,255,255,0.75)" stroke-width="0.6" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'neo-sun-minimal') {
+      decor += `<circle cx="1020" cy="620" r="350" fill="#F42A41"/>
+        <text x="20" y="1140" font-family="sans-serif" font-weight="800" font-size="460" fill="rgba(0,106,78,0.08)">১৬</text>
+        <g transform="translate(520,630) scale(5.1)"><path d="${MAPPATH}" fill="#006A4E" stroke="#f6f3ec" stroke-width="1.4" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'neo-aurora') {
+      decor += `<circle cx="1040" cy="140" r="320" fill="#F42A41" opacity="0.32"/>
+        <circle cx="120" cy="1080" r="360" fill="#14d4a0" opacity="0.25"/>
+        <g transform="translate(390,620) scale(5.4)"><path d="${MAPPATH}" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.8)" stroke-width="0.7" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'neo-flag-block') {
+      decor += `<circle cx="600" cy="860" r="380" fill="#F42A41"/>
+        <g transform="translate(410,635) scale(5.1)"><path d="${MAPPATH}" fill="#006A4E" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'neo-paper-hatch') {
+      decor += `<g transform="translate(390,620) scale(5.4)"><path d="${MAPPATH}" fill="#d1eadf" stroke="#006A4E" stroke-width="1.2" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'neo-dawn') {
+      decor += `<path d="M80,1140 A520,420 0 0 1 1120,1140 Z" fill="#F42A41" opacity="0.88"/>
+        <g transform="translate(390,620) scale(5.4)"><path d="${MAPPATH}" fill="#159971" stroke="rgba(255,255,255,0.6)" stroke-width="0.6" stroke-linejoin="round"/></g>`;
+    } else if (lt === 'typo-16') {
+      decor += `<path d="M0,0 L330,0 C220,72 110,124 0,210 Z" fill="#006A4E"/><path d="M0,0 L230,0 C150,48 76,88 0,148 Z" fill="#F42A41"/>`;
+    } else if (lt === 'ribbon-poetry') {
+      decor += `<path d="M-40,1020 C300,960 560,700 1240,620 L1240,730 C600,810 340,1060 -40,1120 Z" fill="#006A4E" opacity="0.85"/>
+        <path d="M-40,1090 C340,1030 620,780 1240,700 L1240,770 C650,850 370,1090 -40,1150 Z" fill="#F42A41" opacity="0.88"/>`;
+    } else if (lt === 'split-brand-wave') {
+      decor += `<path d="M0,740 Q0,660 88,660 L1112,660 Q1200,660 1200,740 L1200,1200 L0,1200 Z" fill="#006A4E"/>`;
+    } else if (lt === 'sage-pillar') {
+      decor += `<rect x="0" y="0" width="28" height="1200" fill="#006A4E"/><rect x="0" y="400" width="28" height="400" fill="#F42A41"/>`;
+    } else if (lt === 'pastel-hills') {
+      decor += `<path d="M0,960 Q320,840 640,980 T1200,920 L1200,1200 L0,1200 Z" fill="#10b981" opacity="0.4"/>
+        <path d="M0,1020 Q440,900 840,1030 T1200,980 L1200,1200 L0,1200 Z" fill="#059669" opacity="0.58"/>`;
+    } else if (lt === 'swiss-corporate') {
+      decor += `<rect x="32" y="32" width="1136" height="1136" fill="none" stroke="rgba(0,106,78,0.35)" stroke-width="4"/><rect x="32" y="32" width="96" height="12" fill="#F42A41"/>`;
+    }
+
+    if (tpl.showSun) {
+      if (lt === 'blush-sun-right') decor += `<circle cx="1020" cy="840" r="280" fill="#F42A41" opacity="0.88"/>`;
+      else decor += `<circle cx="600" cy="860" r="230" fill="#F42A41" opacity="0.82"/>`;
+    }
+
+    if (tpl.showMap) {
+      decor += `<g transform="translate(420,620) scale(4.8)"><path d="${MAPPATH}" fill="rgba(0,106,78,0.18)"/></g>`;
+    }
+
+    if (tpl.showFlag) {
+      decor += `
+        <g transform="translate(40,700) scale(1.8)">
+          <rect x="172" y="18" width="6" height="235" rx="3" fill="#3f2e21"/>
+          <circle cx="175" cy="15" r="5" fill="#d97706"/>
+          <path d="M172,28 C135,16 95,42 52,28 C35,23 22,28 14,33 L14,118 C25,112 40,108 58,114 C98,128 136,102 172,114 Z" fill="#006A4E"/>
+          <circle cx="96" cy="71" r="27" fill="#F42A41"/>
+        </g>`;
+    }
+
+    if (tpl.showMemorial) {
+      decor += `
+        <g transform="translate(580,680) scale(1.45)" opacity="0.9">
+          <polygon points="200,15 10,300 55,300" fill="${memorialShadow}"/>
+          <polygon points="200,15 390,300 345,300" fill="${memorialMain}"/>
+          <polygon points="200,45 45,300 85,300" fill="${memorialMain}"/>
+          <polygon points="200,45 355,300 315,300" fill="${memorialShadow}"/>
+          <polygon points="200,78 80,300 115,300" fill="${memorialShadow}"/>
+          <polygon points="200,78 320,300 285,300" fill="${memorialMain}"/>
+          <polygon points="200,112 112,300 142,300" fill="${memorialMain}"/>
+          <polygon points="200,112 288,300 258,300" fill="${memorialShadow}"/>
+          <polygon points="200,5 184,300 200,300" fill="${memorialMain}"/>
+          <polygon points="200,5 216,300 200,300" fill="${memorialShadow}"/>
+        </g>`;
+    }
+
+    if (tpl.showSpecialEmblem) {
+      decor += `
+        <g transform="translate(820,680) scale(1.1)" opacity="0.92">
+          <circle cx="170" cy="115" r="85" fill="#F42A41" opacity="0.16"/>
+          <polygon points="170,20 125,200 170,200" fill="#cbd5e1"/>
+          <polygon points="170,20 215,200 170,200" fill="#ffffff"/>
+        </g>`;
+    }
+
+    if (tpl.showBirds) {
+      const bc = tpl.isDark ? '#fde68a' : '#1e293b';
+      decor += `
+        <g transform="translate(840,580) scale(1.6)" opacity="0.65" fill="${bc}">
+          <path d="M20,50 Q30,38 40,48 Q50,38 60,50 Q50,43 40,52 Q30,43 20,50 Z"/>
+          <path d="M75,30 Q83,20 91,28 Q99,20 107,30 Q99,24 91,32 Q83,24 75,30 Z"/>
+          <path d="M120,55 Q127,46 134,53 Q141,46 148,55 Q141,50 134,57 Q127,50 120,55 Z"/>
+        </g>`;
+    }
+
+    if (tpl.showBottomWave) {
+      decor += `
+        <path d="M0,1110 C300,1030 600,1190 900,1090 C1040,1044 1130,1070 1200,1100 L1200,1200 L0,1200 Z" fill="#006A4E" opacity="0.9"/>
+        <path d="M0,1144 C360,1200 720,1070 1200,1136 L1200,1200 L0,1200 Z" fill="#F42A41" opacity="0.88"/>`;
+    }
+
+    if (tpl.showFlora) {
+      decor += `
+        <path d="M0,1200 L0,1150 Q50,1100 90,1160 Q150,1105 210,1165 Q290,1100 360,1162 Q450,1110 530,1166 Q620,1100 700,1162 Q800,1108 890,1166 Q990,1100 1080,1162 Q1150,1114 1200,1154 L1200,1200 Z" fill="#006A4E" opacity="0.88"/>`;
+    }
+
+    return { bgDef, bgFill, rays, decor };
+  }
+
+  function buildBijoyOverlaySvg(tpl) {
+    const { bgDef, bgFill, rays, decor } = buildSvgLayers(tpl);
+    // Photo window at top/center (x:88, y:96, w:1024, h:560, rx:28) cut out cleanly via SVG mask
+    const frameBorder = tpl.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,106,78,0.35)';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+      <defs>
+        ${bgDef}
+        <mask id="photoHole">
+          <rect width="1200" height="1200" fill="#ffffff"/>
+          <rect x="88" y="96" width="1024" height="560" rx="28" fill="#000000"/>
+        </mask>
+      </defs>
+      <g mask="url(#photoHole)">
+        ${bgFill}
+        ${rays}
+        ${decor}
+      </g>
+      <rect x="88" y="96" width="1024" height="560" rx="28" fill="none" stroke="${frameBorder}" stroke-width="5"/>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  const OVERLAY_CACHE = {};
+  function getOverlayUrl(tpl) {
+    if (!OVERLAY_CACHE[tpl.id]) {
+      OVERLAY_CACHE[tpl.id] = buildBijoyOverlaySvg(tpl);
+    }
+    return OVERLAY_CACHE[tpl.id];
+  }
+
   function toPhotocardTemplate(tpl) {
     const id = 'custom-bijoy-' + tpl.id;
     const bg1 = tpl.bgColor1 || '#006A4E';
@@ -1252,14 +1419,16 @@
       id,
       name: tpl.name || 'বিজয় দিবস টেমপ্লেট',
       category: tpl.categoryLabel || 'বিজয় দিবস',
-      styleType: 'full-bleed-gradient',
+      styleType: 'psd-overlay',
       canvasWidth: 1200,
       canvasHeight: 1200,
-      photoBox: { x: 56, y: 114, width: 1088, height: 640 },
-      headlineBox: { centerX: 600, centerY: 932, maxWidth: 1030, maxHeight: 240, baseFontSize: 64, singleLineFontSize: 72 },
+      overlayUrl: getOverlayUrl(tpl),
+      photoBox: { x: 88, y: 96, width: 1024, height: 560 },
+      photoClipPadding: 2,
+      headlineBox: { centerX: 600, centerY: 880, maxWidth: 1020, maxHeight: 260, baseFontSize: 62, singleLineFontSize: 72 },
       headlineAlign: tpl.textAlign || 'center',
-      defaultTextColor: tpl.headlineColor || '#ffffff',
-      defaultHighlightColor: tpl.taglineColor || '#fde047',
+      defaultTextColor: tpl.headlineColor || (tpl.isDark ? '#ffffff' : '#0f172a'),
+      defaultHighlightColor: tpl.taglineColor || (tpl.isDark ? '#fde047' : '#006A4E'),
       kickerText: tpl.tagline || 'মহান বিজয় দিবস',
       footerCtaText: tpl.footer || 'বিজয় দিবসের শুভেচ্ছা',
       hasWebsiteUrl: false,
@@ -1348,22 +1517,27 @@
   }
 
   function renderBijoyCardPreview(tpl, isLarge) {
+    const { bgDef, bgFill, rays, decor } = buildSvgLayers(tpl);
+    const cardSvg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">${bgDef ? '<defs>' + bgDef + '</defs>' : ''}${bgFill}${rays}${decor}</svg>`
+    );
     const tagline = escHtml(tpl.tagline || '১৬ ডিসেম্বর');
     const headline = escHtml(tpl.headline || '').replace(/\n/g, '<br/>');
     const subtext = escHtml(tpl.subtext || '').replace(/\n/g, '<br/>');
     const footer = escHtml(tpl.footer || 'মহান বিজয় দিবস');
     return `
-      <div class="aspect-square w-full relative flex flex-col justify-between overflow-hidden select-none ${isLarge ? 'p-6 rounded-xl' : 'p-4'}" style="background: ${tpl.thumbGradient};">
-        <div class="flex items-center justify-between gap-2">
+      <div class="aspect-square w-full relative flex flex-col justify-between overflow-hidden select-none ${isLarge ? 'p-6 rounded-xl' : 'p-4'}">
+        <img src="${cardSvg}" alt="" class="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+        <div class="relative z-10 flex items-center justify-between gap-2">
           <span class="inline-block rounded-full bg-black/55 px-2.5 py-0.5 ${isLarge ? 'text-xs' : 'text-[10px]'} font-semibold text-white backdrop-blur-sm truncate">${escHtml(tpl.categoryLabel || 'বিজয় দিবস')}</span>
           <span class="h-2.5 w-2.5 rounded-full bg-[#F42A41] ring-2 ring-white/40 shrink-0"></span>
         </div>
-        <div class="my-auto py-2 text-center space-y-1.5">
+        <div class="relative z-10 my-auto py-2 text-center space-y-1.5">
           <div class="${isLarge ? 'text-sm' : 'text-[11px]'} font-semibold tracking-wide opacity-95" style="color: ${tpl.taglineColor || '#fde047'};">${tagline}</div>
           <div class="${tpl.headlineFont || 'font-siliguri'} ${isLarge ? 'text-3xl' : 'text-lg sm:text-xl'} font-extrabold leading-tight drop-shadow-sm" style="color: ${tpl.headlineColor || '#ffffff'};">${headline}</div>
           <div class="${isLarge ? 'text-sm' : 'text-[11px]'} font-medium leading-snug opacity-90 line-clamp-2" style="color: ${tpl.subtextColor || '#e2e8f0'};">${subtext}</div>
         </div>
-        <div class="rounded-lg px-2.5 py-1 text-center ${isLarge ? 'text-xs' : 'text-[10px]'} font-bold truncate shadow-sm" style="background: ${tpl.footerBgColor || '#006A4E'}; color: ${tpl.footerColor || '#ffffff'};">
+        <div class="relative z-10 rounded-lg px-2.5 py-1 text-center ${isLarge ? 'text-xs' : 'text-[10px]'} font-bold truncate shadow-sm" style="background: ${tpl.footerBgColor || '#006A4E'}; color: ${tpl.footerColor || '#ffffff'};">
           ${footer}
         </div>
       </div>
@@ -1444,7 +1618,7 @@
         card.innerHTML = `
           <div class="relative overflow-hidden cursor-pointer" data-open-editor="${idx}">
             ${renderBijoyCardPreview(tpl, false)}
-            <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/50 opacity-0 backdrop-blur-[1.5px] transition-opacity duration-150 group-hover:opacity-100">
+            <div class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-slate-950/50 opacity-0 backdrop-blur-[1.5px] transition-opacity duration-150 group-hover:opacity-100">
               <button type="button" data-edit-btn="${idx}" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0F172A] shadow-md transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98]">
                 <span>এডিট করুন</span>
               </button>
