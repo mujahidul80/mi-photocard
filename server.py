@@ -85,6 +85,8 @@ def extract_meta(page_html: str, base_url: str) -> dict:
 
 class PhotocardHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/Clone" or self.path.startswith("/Clone/"):
+            self.path = self.path[6:] or "/"
         parsed = urllib.parse.urlparse(self.path)
 
         if parsed.path == "/api/extract":

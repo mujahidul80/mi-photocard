@@ -1276,7 +1276,8 @@
       defaultQuote: {
         headline: headline || 'মহান বিজয় দিবসের শুভেচ্ছা',
         highlights: [],
-        fontId: 'kalpurush'
+        fontId: 'kalpurush',
+        settings: {}
       }
     };
   }
