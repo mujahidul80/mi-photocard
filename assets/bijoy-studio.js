@@ -1379,22 +1379,28 @@
 
   function buildBijoyOverlaySvg(tpl) {
     const { bgDef, bgFill, rays, decor } = buildSvgLayers(tpl);
-    // Photo window at top/center (x:88, y:96, w:1024, h:560, rx:28) cut out cleanly via SVG mask
-    const frameBorder = tpl.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,106,78,0.35)';
+    const catLabel = escHtml(tpl.categoryLabel || 'বিজয় দিবস');
+    const footerText = escHtml(tpl.footer || '');
+    const footerBg = tpl.footerBgColor || '#006A4E';
+    const footerCol = tpl.footerColor || '#ffffff';
+    const footerSvg = footerText ? `
+      <g>
+        <rect x="64" y="1068" width="1072" height="68" rx="34" fill="${footerBg}"/>
+        <text x="600" y="1112" text-anchor="middle" font-family="'Hind Siliguri', sans-serif" font-weight="700" font-size="28" fill="${footerCol}">${footerText}</text>
+      </g>` : '';
+    const topBadgeSvg = `
+      <g>
+        <rect x="44" y="40" width="190" height="44" rx="22" fill="rgba(0,0,0,0.55)"/>
+        <text x="139" y="69" text-anchor="middle" font-family="'Hind Siliguri', sans-serif" font-weight="700" font-size="22" fill="#ffffff">${catLabel}</text>
+        <circle cx="1142" cy="62" r="11" fill="#F42A41" stroke="rgba(255,255,255,0.5)" stroke-width="4"/>
+      </g>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
-      <defs>
-        ${bgDef}
-        <mask id="photoHole">
-          <rect width="1200" height="1200" fill="#ffffff"/>
-          <rect x="88" y="96" width="1024" height="560" rx="28" fill="#000000"/>
-        </mask>
-      </defs>
-      <g mask="url(#photoHole)">
-        ${bgFill}
-        ${rays}
-        ${decor}
-      </g>
-      <rect x="88" y="96" width="1024" height="560" rx="28" fill="none" stroke="${frameBorder}" stroke-width="5"/>
+      <defs>${bgDef}</defs>
+      ${bgFill}
+      ${rays}
+      ${decor}
+      ${topBadgeSvg}
+      ${footerSvg}
     </svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
@@ -1407,14 +1413,13 @@
     return OVERLAY_CACHE[tpl.id];
   }
 
+  const TRANSPARENT_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
   function toPhotocardTemplate(tpl) {
     const id = 'custom-bijoy-' + tpl.id;
     const bg1 = tpl.bgColor1 || '#006A4E';
     const bg2 = tpl.bgColor2 || '#047857';
-    const headline = [tpl.headline, tpl.subtext]
-      .filter(Boolean)
-      .map(s => String(s).replace(/\n+/g, ' ').trim())
-      .join(' — ');
+    const headline = String(tpl.headline || 'মহান বিজয় দিবস').replace(/\n+/g, ' ').trim();
     return {
       id,
       name: tpl.name || 'বিজয় দিবস টেমপ্লেট',
@@ -1423,9 +1428,10 @@
       canvasWidth: 1200,
       canvasHeight: 1200,
       overlayUrl: getOverlayUrl(tpl),
-      photoBox: { x: 88, y: 96, width: 1024, height: 560 },
-      photoClipPadding: 2,
-      headlineBox: { centerX: 600, centerY: 880, maxWidth: 1020, maxHeight: 260, baseFontSize: 62, singleLineFontSize: 72 },
+      defaultPhotoSrc: TRANSPARENT_PX,
+      photoBox: { x: 440, y: 680, width: 320, height: 320 },
+      photoClipPadding: 0,
+      headlineBox: { centerX: 600, centerY: 440, maxWidth: 960, maxHeight: 340, baseFontSize: 78, singleLineFontSize: 88 },
       headlineAlign: tpl.textAlign || 'center',
       defaultTextColor: tpl.headlineColor || (tpl.isDark ? '#ffffff' : '#0f172a'),
       defaultHighlightColor: tpl.taglineColor || (tpl.isDark ? '#fde047' : '#006A4E'),
@@ -1443,7 +1449,7 @@
         borderColor: '#10b981'
       },
       defaultQuote: {
-        headline: headline || 'মহান বিজয় দিবসের শুভেচ্ছা',
+        headline: headline || 'মহান বিজয় দিবস',
         highlights: [],
         fontId: 'kalpurush',
         settings: {}
